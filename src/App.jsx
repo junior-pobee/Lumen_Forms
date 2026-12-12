@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "./lib/supabase.js";
 import {
   Activity, ArrowDown, ArrowLeft, ArrowRight, BarChart3, Bell, Blocks,
   Check, ChevronDown, CircleHelp, ClipboardList, Copy, ExternalLink,
@@ -39,6 +40,56 @@ function App() {
   const [publishPanel, setPublishPanel] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [toast, setToast] = useState("");
+  const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authMode, setAuthMode] = useState("signup");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authName, setAuthName] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMessage, setAuthMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      setUser(data.session?.user || null);
+      setAuthReady(true);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user || null);
+      setAuthReady(true);
+    });
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const submitAuth = async event => {
+    event.preventDefault();
+    setAuthBusy(true);
+    setAuthMessage("");
+    try {
+      if (authMode === "signup") {
+        const { data, error } = await supabase.auth.signUp({
+          email: authEmail.trim(),
+          password: authPassword,
+          options: { data: { full_name: authName.trim() } }
+        });
+        if (error) throw error;
+        if (!data.session) setAuthMessage("Account created. Check your email if confirmation is required, then sign in.");
+        else setAuthMessage("Your workspace is ready.");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword });
+        if (error) throw error;
+      }
+    } catch (error) {
+      setAuthMessage(error.message || "Unable to complete authentication.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
 
   const filteredForms = useMemo(
     () => forms.filter(form => form.title.toLowerCase().includes(search.toLowerCase())),
@@ -140,7 +191,7 @@ function App() {
         <div className="sidebar-bottom">
           <div className="help-card"><div className="help-icon"><Sparkles size={16} /></div><strong>Make forms work anywhere</strong><p>Publish a link or embed your form on any website.</p><button onClick={() => notify("Website embedding guide is coming next.")}>Explore sharing <ArrowRight size={14} /></button></div>
           <button className="nav-item" onClick={() => notify("Workspace settings are coming soon.")}><Settings2 size={18} /><span>Settings</span></button>
-          <div className="profile-row"><div className="profile-avatar">MP</div><div><strong>My account</strong><small>Free workspace</small></div><MoreHorizontal size={18} /></div>
+          <div className="profile-row"><div className="profile-avatar">{(user.email || "LF").slice(0, 2).toUpperCase()}</div><div><strong>{user.user_metadata?.full_name || "My account"}</strong><small>{user.email}</small></div><button className="tiny-icon" onClick={() => supabase.auth.signOut()} aria-label="Sign out"><ExternalLink size={15} /></button></div>
         </div>
       </aside>
 
@@ -204,6 +255,31 @@ function App() {
       {toast && <div className="toast"><Check size={16} /> {toast}</div>}
       <footer className="app-footer"> <span>✦</span> A Grand Lumen experience <span>·</span> Stay Stoic. Stay Becoming.</footer>
     </div>
+  );
+}
+
+
+function AuthScreen({ mode, setMode, email, setEmail, password, setPassword, name, setName, busy, message, onSubmit }) {
+  return (
+    <main className="auth-screen">
+      <div className="auth-glow auth-glow-one" />
+      <div className="auth-glow auth-glow-two" />
+      <div className="auth-card">
+        <div className="auth-brand"><span className="brand-mark"><span /></span><div><strong>Grand Lumen</strong><small>LUMEN FORMS</small></div></div>
+        <span className="eyebrow">YOUR FORM WORKSPACE</span>
+        <h1>{mode === "signup" ? "Create your workspace." : "Welcome back."}</h1>
+        <p>{mode === "signup" ? "Build forms, collect responses and manage everything in one place." : "Sign in to continue building and managing your forms."}</p>
+        <form onSubmit={onSubmit} className="auth-form">
+          {mode === "signup" && <label>Full name<input value={name} onChange={event => setName(event.target.value)} placeholder="Your name" required autoComplete="name" /></label>}
+          <label>Email address<input type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" required autoComplete="email" /></label>
+          <label>Password<input type="password" value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 6 characters" minLength={6} required autoComplete={mode === "signup" ? "new-password" : "current-password"} /></label>
+          {message && <div className="auth-message">{message}</div>}
+          <button className="primary-button" type="submit" disabled={busy}>{busy ? "Please wait..." : mode === "signup" ? "Create account" : "Sign in"} <ArrowRight size={16} /></button>
+        </form>
+        <div className="auth-switch">{mode === "signup" ? "Already have an account?" : "New to Lumen Forms?"} <button onClick={() => setMode(mode === "signup" ? "signin" : "signup")}>{mode === "signup" ? "Sign in" : "Create account"}</button></div>
+        <div className="auth-foot">✦ A Grand Lumen experience</div>
+      </div>
+    </main>
   );
 }
 
