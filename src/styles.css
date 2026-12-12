@@ -73,3 +73,40 @@
 .auth-switch button{border:0;background:none;color:#465fba;font-weight:700;margin-left:4px}
 .auth-foot{text-align:center;margin-top:35px;font-size:11px;color:#929caf}
 @media(max-width:520px){.auth-card{padding:30px 22px;border-radius:22px}.auth-card h1{font-size:26px}}
+
+.public-shell{min-height:100vh;padding:35px 18px 60px;background:radial-gradient(circle at 85% 5%,#e4edff 0,transparent 28%),#f5f7fb;display:flex;flex-direction:column;align-items:center}
+.public-brand{display:flex;align-items:center;gap:9px;margin:0 auto 24px;color:#5d6c86;font-size:11px;letter-spacing:1.6px}
+.public-brand small{font-size:9px;color:#9aa5b7;letter-spacing:1.3px}
+.public-form-card{width:min(100%,720px);overflow:hidden;background:#fff;border:1px solid #e8ecf3;border-radius:22px;box-shadow:0 18px 60px rgba(39,54,86,.09)}
+.public-cover{height:112px;background:radial-gradient(circle at 75% 10%,rgba(255,255,255,.7),transparent 28%),linear-gradient(115deg,#263a65,#7188bc 55%,#c8d4ee);position:relative}
+.public-form-heading{padding:30px 38px 24px;border-bottom:1px solid #edf0f5}
+.public-form-heading h1{font-size:29px;letter-spacing:-.8px;margin:9px 0}
+.public-form-heading p{font-size:14px;line-height:1.7;color:#77839a;margin:0;white-space:pre-wrap}
+.public-fields{padding:8px 38px}
+.public-field{display:grid;gap:10px;padding:22px 0;border-bottom:1px solid #edf0f5}
+.public-field>label:first-child,.respondent-email{font-size:14px;font-weight:700;color:#2b354b}
+.public-field>label b{color:#d45c65}
+.public-field>small{font-size:12px;color:#8792a5}
+.public-field>input,.public-field>select,.respondent-email input{height:46px;width:100%;border:1px solid #e0e6ef;border-radius:10px;padding:0 13px;background:#fff;color:#27344a;font-size:14px;outline:none}
+.public-field>input:focus,.public-field>select:focus,.respondent-email input:focus{border-color:#8097d1;box-shadow:0 0 0 3px rgba(128,151,209,.13)}
+.public-option{display:flex;align-items:center;gap:10px;font-size:13px;color:#526078}
+.public-option input{width:17px;height:17px;accent-color:#526bb1}
+.rating-options{display:flex;gap:9px}
+.rating-options button{height:40px;width:40px;border:1px solid #e0e6ef;border-radius:10px;background:#fff;color:#56647b;font-weight:700}
+.rating-options .rating-selected{background:#eaf0ff;border-color:#879bd2;color:#354f9c}
+.file-unavailable{font-size:12px;color:#8792a5;padding:12px;border:1px dashed #d8deea;border-radius:10px}
+.respondent-email{display:grid;gap:10px;margin:24px 38px 0}
+.public-submit{margin:22px 38px 0;min-width:190px;justify-content:center}
+.public-powered{text-align:center;padding:22px 10px 24px;color:#9aa4b5;font-size:11px}
+.public-notice{margin:auto;width:min(100%,460px);padding:42px 32px;background:#fff;border:1px solid #e8ecf3;border-radius:22px;text-align:center;box-shadow:0 18px 60px rgba(39,54,86,.09)}
+.public-notice h1{font-size:24px;margin:18px 0 8px}
+.public-notice p{font-size:14px;color:#78849a;line-height:1.7}
+.success-mark{margin:0 auto;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#e5f6ed;color:#218454}
+.public-embedded{padding:0;background:transparent;min-height:0}
+.public-embedded .public-form-card{box-shadow:none;border-radius:14px}
+.public-embedded .public-cover{height:72px}
+.public-embedded .public-form-heading{padding:22px 25px}
+.public-embedded .public-fields{padding:5px 25px}
+.public-embedded .respondent-email{margin:20px 25px 0}
+.public-embedded .public-submit{margin:20px 25px 0}
+@media(max-width:600px){.public-shell{padding:18px 10px 35px}.public-form-card{border-radius:16px}.public-cover{height:82px}.public-form-heading{padding:23px 21px 18px}.public-form-heading h1{font-size:24px}.public-fields{padding:5px 21px}.respondent-email{margin:20px 21px 0}.public-submit{margin:20px 21px 0;width:calc(100% - 42px)}}
