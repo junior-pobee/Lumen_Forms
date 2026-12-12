@@ -44,6 +44,9 @@ function App() {
   const [showTypes, setShowTypes] = useState(false);
   const [preview, setPreview] = useState(false);
   const [publishPanel, setPublishPanel] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [compactMode, setCompactMode] = useState(() => window.localStorage.getItem("lf-compact-mode") === "true");
+  const [backgroundStyle, setBackgroundStyle] = useState(() => window.localStorage.getItem("lf-background-style") || "soft");
   const [mobileNav, setMobileNav] = useState(false);
   const [toast, setToast] = useState("");
   const [user, setUser] = useState(null);
@@ -621,7 +624,7 @@ File upload questions require a storage bucket and upload implementation in your
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${compactMode ? "compact-mode" : ""} background-${backgroundStyle}`}>
       <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
         <button className="brand" onClick={() => { setPage("overview"); setActiveForm(null); }}>
           <span className="brand-mark"><span /></span>
@@ -644,7 +647,7 @@ File upload questions require a storage bucket and upload implementation in your
         </nav>
         <div className="sidebar-bottom">
           <div className="help-card"><div className="help-icon"><Sparkles size={16} /></div><strong>Make forms work anywhere</strong><p>Publish a link or embed your form on any website.</p><button onClick={() => notify("Website embedding guide is coming next.")}>Explore sharing <ArrowRight size={14} /></button></div>
-          <button className="nav-item" onClick={() => notify("Workspace settings are coming soon.")}><Settings2 size={18} /><span>Settings</span></button>
+          <button className="nav-item" onClick={() => setSettingsOpen(true)}><Settings2 size={18} /><span>Settings</span></button>
           <div className="profile-row"><div className="profile-avatar">{(user.email || "LF").slice(0, 2).toUpperCase()}</div><div><strong>{user.user_metadata?.full_name || "My account"}</strong><small>{user.email}</small></div><button className="tiny-icon" onClick={() => supabase.auth.signOut()} aria-label="Sign out"><ExternalLink size={15} /></button></div>
         </div>
       </aside>
@@ -699,6 +702,8 @@ File upload questions require a storage bucket and upload implementation in your
           </section>
         )}
       </main>
+
+      {settingsOpen && <div className="modal-backdrop settings-backdrop" onMouseDown={event => event.target === event.currentTarget && setSettingsOpen(false)}><section className="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="workspace-settings-title"><button className="modal-close" onClick={() => setSettingsOpen(false)} aria-label="Close settings"><X size={18} /></button><div className="modal-icon"><Settings2 size={21} /></div><span className="eyebrow">WORKSPACE PREFERENCES</span><h2 id="workspace-settings-title">Settings</h2><p>Adjust how your Lumen Forms workspace looks and feels.</p><div className="settings-section"><strong>Workspace appearance</strong><span>Choose a background that keeps your workspace clear and comfortable.</span><div className="background-choice"><button className={backgroundStyle === "soft" ? "choice-active" : ""} onClick={() => { setBackgroundStyle("soft"); window.localStorage.setItem("lf-background-style", "soft"); }}><span className="background-preview preview-soft" />Soft glass</button><button className={backgroundStyle === "plain" ? "choice-active" : ""} onClick={() => { setBackgroundStyle("plain"); window.localStorage.setItem("lf-background-style", "plain"); }}><span className="background-preview preview-plain" />Clean neutral</button></div></div><div className="settings-section"><strong>Display density</strong><span>Choose the spacing that works best on your screen.</span><label className="settings-toggle"><span><b>Compact workspace</b><small>Reduce spacing to show more content at once.</small></span><input type="checkbox" checked={compactMode} onChange={event => { setCompactMode(event.target.checked); window.localStorage.setItem("lf-compact-mode", String(event.target.checked)); }} /></label></div><div className="settings-section"><strong>Account</strong><span>Signed in as</span><div className="settings-account"><div className="profile-avatar">{(user.email || "LF").slice(0, 2).toUpperCase()}</div><div><b>{user.user_metadata?.full_name || "My account"}</b><small>{user.email}</small></div></div></div><button className="primary-button modal-submit" onClick={() => setSettingsOpen(false)}>Save preferences <Check size={16} /></button></section></div>}
 
       {showCreate && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setShowCreate(false)}><div className="modal"><button className="modal-close" onClick={() => setShowCreate(false)}><X size={18} /></button><div className="modal-icon"><FilePlus2 size={21} /></div><span className="eyebrow">NEW PROJECT</span><h2>Create a form</h2><p>Give your form a name. You can change everything later.</p><label className="field-label">Form name</label><input className="modal-input" autoFocus value={formName} onChange={event => setFormName(event.target.value)} placeholder="e.g. Customer feedback" /><label className="field-label">Description <span>Optional</span></label><textarea className="modal-input modal-textarea" value={formDescription} onChange={event => setFormDescription(event.target.value)} placeholder="What is this form for?" /><button className="primary-button modal-submit" onClick={createForm}>Create form <ArrowRight size={16} /></button></div></div>}
 
