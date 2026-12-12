@@ -264,3 +264,7 @@
 .preview-form .preview-option input{accent-color:var(--form-accent,#657bb5)}
 .preview-form .preview-question input:focus,.preview-form .preview-question select:focus,.preview-form .preview-question textarea:focus{border-color:var(--form-accent,#657bb5);box-shadow:0 0 0 3px color-mix(in srgb,var(--form-accent,#657bb5) 15%,transparent)}
 .preview-form .rating-options button.rating-selected{background:color-mix(in srgb,var(--form-accent,#657bb5) 13%,white);border-color:var(--form-accent,#657bb5);color:var(--form-accent,#657bb5)}
+
+
+.option-preview-control{width:15px;height:15px;flex-shrink:0;accent-color:var(--form-accent,#657bb5)}
+.question-actions .tiny-icon{font-size:14px;font-weight:700}
