@@ -271,6 +271,48 @@ function App() {
     setFormDescription("");
   };
 
+  const createTemplate = async (title, description, types) => {
+    const slug = createSlug(title);
+    const { data, error } = await supabase.from("lf_forms").insert({
+      owner_id: user.id,
+      title,
+      description,
+      slug
+    }).select().single();
+    if (error) {
+      notify(error.message);
+      return;
+    }
+    const rows = types.map((type, index) => ({
+      id: crypto.randomUUID(),
+      form_id: data.id,
+      position: index,
+      type: toDatabaseType(type),
+      label: questionTypes.find(item => item[0] === type)?.[1] || type,
+      required: index < 2,
+      options: ["Option 1", "Option 2"]
+    }));
+    const { error: questionError } = await supabase.from("lf_questions").insert(rows);
+    if (questionError) {
+      await supabase.from("lf_forms").delete().eq("id", data.id);
+      notify(questionError.message);
+      return;
+    }
+    const form = {
+      id: data.id,
+      slug: data.slug,
+      title: data.title,
+      description: data.description,
+      questions: rows.map(row => ({ id: row.id, type: fromDatabaseType(row.type), title: row.label, required: row.required, options: row.options })),
+      status: "Draft",
+      responses: 0,
+      updated: "Just now"
+    };
+    setForms(current => [form, ...current]);
+    setActiveForm(form);
+    setPage("studio");
+  };
+
   const updateActive = changes => {
     setActiveForm(current => {
       if (!current) return current;
@@ -423,7 +465,7 @@ function App() {
 
             {page === "forms" && <><div className="page-heading"><div><div className="eyebrow">YOUR WORKSPACE</div><h1>My forms</h1><p>Build, organise and manage all your forms.</p></div><button className="primary-button" onClick={startNew}><Plus size={17} /> New form</button></div><div className="list-toolbar"><div className="search-box"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search your forms..." /></div><button className="filter-button">All forms <ChevronDown size={15} /></button></div><FormList forms={filteredForms} openForm={form => { setActiveForm(form); setPage("studio"); }} emptyAction={startNew} /></>}
 
-            {page === "templates" && <><div className="page-heading"><div><div className="eyebrow">GET A HEAD START</div><h1>Form templates</h1><p>Start with a structure and make it your own.</p></div></div><div className="template-grid">{[["Contact form","Collect messages and enquiries.","✉",["short","email","long"]],["Event registration","Manage sign-ups for your next event.","◈",["short","email","choice"]],["Job application","Gather candidate information.","▤",["short","email","long","file"]],["Customer feedback","Understand the customer experience.","☆",["choice","rating","long"]],["School admission","Collect student and guardian details.","⌂",["short","date","email","long"]],["Product order","Collect order and delivery details.","◇",["short","number","dropdown"]]].map(([title, description, glyph, types]) => <button className="template-card" key={title} onClick={() => { const form = { id: crypto.randomUUID(), slug: createSlug(title), title, description, questions: types.map((type, i) => ({ id: crypto.randomUUID(), type, title: questionTypes.find(item => item[0] === type)?.[1] || type, required: i < 2, options: ["Option 1", "Option 2"] })), status: "Draft", responses: 0, updated: "Just now" }; setForms(current => [form, ...current]); setActiveForm(form); setPage("studio"); }}><span className="template-glyph">{glyph}</span><strong>{title}</strong><p>{description}</p><span className="template-use">Use template <ArrowRight size={14} /></span></button>)}</div></>}
+            {page === "templates" && <><div className="page-heading"><div><div className="eyebrow">GET A HEAD START</div><h1>Form templates</h1><p>Start with a structure and make it your own.</p></div></div><div className="template-grid">{[["Contact form","Collect messages and enquiries.","✉",["short","email","long"]],["Event registration","Manage sign-ups for your next event.","◈",["short","email","choice"]],["Job application","Gather candidate information.","▤",["short","email","long","file"]],["Customer feedback","Understand the customer experience.","☆",["choice","rating","long"]],["School admission","Collect student and guardian details.","⌂",["short","date","email","long"]],["Product order","Collect order and delivery details.","◇",["short","number","dropdown"]]].map(([title, description, glyph, types]) => <button className="template-card" key={title} onClick={() => createTemplate(title, description, types)}><span className="template-glyph">{glyph}</span><strong>{title}</strong><p>{description}</p><span className="template-use">Use template <ArrowRight size={14} /></span></button>)}</div></>}
 
             {page === "responses" && <><div className="page-heading"><div><div className="eyebrow">WHAT PEOPLE ARE SAYING</div><h1>Responses</h1><p>All submissions from your published forms, together.</p></div></div>{responses.length ? <><div className="response-toolbar"><div><strong>{responses.length} submissions</strong><small>Responses across your published forms</small></div><button className="secondary-button" onClick={exportResponses}><Upload size={15} /> Export CSV</button></div><div className="response-list">{responses.map(response => { const formTitle = Array.isArray(response.lf_forms) ? response.lf_forms[0]?.title : response.lf_forms?.title; return <article className="response-item" key={response.id}><div className="response-item-icon"><ClipboardList size={18} /></div><div className="response-item-main"><strong>{formTitle || "Form response"}</strong><small>{new Date(response.submitted_at).toLocaleString()} {response.respondent_email ? `· ${response.respondent_email}` : ""}</small><p>{(response.lf_answers || []).slice(0, 3).map(answer => `${answer.lf_questions?.label || "Answer"}: ${Array.isArray(answer.answer) ? answer.answer.join(", ") : String(answer.answer ?? "")}`).join(" · ")}</p></div></article>; })}</div></> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={25} /></div><h3>No responses yet</h3><p>Once people submit your published forms, responses will appear here.</p><button className="secondary-button" onClick={() => setPage("forms")}>Explore your forms <ArrowRight size={15} /></button></div>}</>}
 
@@ -436,7 +478,7 @@ function App() {
 
       {preview && activeForm && <div className="preview-overlay"><header><button className="back-link" onClick={() => setPreview(false)}><X size={17} /> Close preview</button><span>PREVIEW MODE</span><div /></header><div className="preview-page"><div className="preview-brand"><span className="brand-mark"><span /></span> LUMEN FORMS</div><div className="preview-form"><div className="preview-cover" /><h1>{activeForm.title}</h1><p>{activeForm.description}</p>{activeForm.questions.map((question, index) => <div className="preview-question" key={question.id}><label>{question.title}{question.required && <b> *</b>}</label>{["choice", "dropdown", "checkbox"].includes(question.type) ? (question.options || []).map(option => <div className="preview-option" key={option}><span />{option}</div>) : <div className="preview-answer">{question.type === "long" ? "Long answer" : "Your answer"}</div>}</div>)}<button className="primary-button" onClick={() => notify("Preview mode does not submit responses.")}>Submit response <ArrowRight size={15} /></button><small>Powered by Lumen Forms</small></div></div></div>}
 
-      {publishPanel && activeForm && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setPublishPanel(false)}><div className="modal publish-modal"><button className="modal-close" onClick={() => setPublishPanel(false)}><X size={18} /></button><div className="modal-icon"><Share2 size={21} /></div><span className="eyebrow">SHARE YOUR FORM</span><h2>Ready to reach people?</h2><p>Your form is published. Share its public link with respondents.</p><div className="public-link-field"><input readOnly value={`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`} /><button className="secondary-button" onClick={() => copyText(`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`)}><Copy size={15} /> Copy link</button></div><div className="share-option"><div><Blocks size={18} /><span><strong>Website embed</strong><small>Embed this published form on another website.</small></span></div><button className="secondary-button" onClick={() => copyText(`<iframe src="${window.location.origin}${window.location.pathname}?form=${activeForm.slug}&embed=1" width="100%" height="700" frameborder="0"></iframe>`)}><Copy size={14} /> Copy code</button></div><div className="share-option"><div><Blocks size={18} /><span><strong>Website embed</strong><small>Place your form inside another website.</small></span></div><span className="coming-soon">NEXT STEP</span></div><div className="share-option"><div><Globe2 size={18} /><span><strong>QR code</strong><small>Let people open your form by scanning.</small></span></div><span className="coming-soon">NEXT STEP</span></div><button className="primary-button modal-submit" onClick={() => setPublishPanel(false)}>Got it <Check size={16} /></button></div></div>}
+      {publishPanel && activeForm && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setPublishPanel(false)}><div className="modal publish-modal"><button className="modal-close" onClick={() => setPublishPanel(false)}><X size={18} /></button><div className="modal-icon"><Share2 size={21} /></div><span className="eyebrow">SHARE YOUR FORM</span><h2>Ready to reach people?</h2><p>Your form is published. Share its public link with respondents.</p><div className="public-link-field"><input readOnly value={`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`} /><button className="secondary-button" onClick={() => copyText(`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`)}><Copy size={15} /> Copy link</button></div><div className="qr-share"><QRCodeSVG value={`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`} size={132} level="M" /><div><strong>Share with a QR code</strong><small>Anyone can scan this code to open your published form.</small></div></div><div className="share-option"><div><Blocks size={18} /><span><strong>Website embed</strong><small>Embed this published form on another website.</small></span></div><button className="secondary-button" onClick={() => copyText(`<iframe src="${window.location.origin}${window.location.pathname}?form=${activeForm.slug}&embed=1" width="100%" height="700" frameborder="0"></iframe>`)}><Copy size={14} /> Copy code</button></div><div className="share-option"><div><Blocks size={18} /><span><strong>Website embed</strong><small>Place your form inside another website.</small></span></div><span className="coming-soon">NEXT STEP</span></div><div className="share-option"><div><Globe2 size={18} /><span><strong>QR code</strong><small>Let people open your form by scanning.</small></span></div><span className="coming-soon">NEXT STEP</span></div><button className="primary-button modal-submit" onClick={() => setPublishPanel(false)}>Got it <Check size={16} /></button></div></div>}
 
       {toast && <div className="toast"><Check size={16} /> {toast}</div>}
       <footer className="app-footer"> <span>✦</span> A Grand Lumen experience <span>·</span> Stay Stoic. Stay Becoming.</footer>
