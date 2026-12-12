@@ -95,15 +95,18 @@ function App() {
         notify(error.message);
         return;
       }
-      const { data: submissionRows } = await supabase.from("lf_submissions").select("form_id");
+      const { data: submissionRows, error: submissionError } = await supabase.from("lf_submissions").select("form_id");
+      if (submissionError) notify(submissionError.message);
       const responseCounts = (submissionRows || []).reduce((counts, row) => { counts[row.form_id] = (counts[row.form_id] || 0) + 1; return counts; }, {});
       const loaded = (data || []).map(form => ({
         id: form.id,
         slug: form.slug,
         title: form.title,
         description: form.description,
+        theme: form.theme || {},
+        settings: form.settings || {},
         status: form.status === "published" ? "Published" : form.status === "archived" ? "Archived" : "Draft",
-        responses: 0,
+        responses: responseCounts[form.id] || 0,
         updated: new Date(form.updated_at).toLocaleDateString(),
         questions: (form.lf_questions || []).sort((a, b) => a.position - b.position).map(question => ({
           id: question.id,
@@ -121,12 +124,33 @@ function App() {
   }, [user]);
 
   useEffect(() => {
+    if (!user) {
+      setResponses([]);
+      return;
+    }
+    let active = true;
+    const loadResponses = async () => {
+      const { data, error } = await supabase.from("lf_submissions").select("*, lf_forms(title), lf_answers(*, lf_questions(label))").order("submitted_at", { ascending: false });
+      if (!active) return;
+      if (error) {
+        notify(error.message);
+        return;
+      }
+      setResponses(data || []);
+    };
+    loadResponses();
+    return () => { active = false; };
+  }, [user]);
+
+  useEffect(() => {
     if (!user || !activeForm?.id || !activeForm?.slug) return;
     const timer = window.setTimeout(async () => {
       const { error: formError } = await supabase.from("lf_forms").update({
         title: activeForm.title,
         description: activeForm.description || "",
         status: activeForm.status === "Published" ? "published" : "draft",
+        theme: activeForm.theme || {},
+        settings: activeForm.settings || {},
         updated_at: new Date().toISOString()
       }).eq("id", activeForm.id).eq("owner_id", user.id);
       if (formError) {
@@ -174,6 +198,8 @@ function App() {
         slug: data.slug,
         title: data.title,
         description: data.description,
+        theme: data.theme || {},
+        settings: data.settings || {},
         questions: (data.lf_questions || []).sort((a, b) => a.position - b.position).map(question => ({
           id: question.id,
           type: fromDatabaseType(question.type),
@@ -181,8 +207,7 @@ function App() {
           description: question.description,
           placeholder: !Array.isArray(question.options) ? question.options?.placeholder || "" : "",
           required: question.required,
-          options: Array.isArray(question.options) ? question.options : [],
-          placeholder: !Array.isArray(question.options) ? question.options?.placeholder || "" : ""
+          options: Array.isArray(question.options) ? question.options : []
         }))
       });
       setPublicLoading(false);
@@ -332,11 +357,11 @@ function App() {
 
   const addQuestion = type => {
     const question = {
-      id: Date.now(),
+      id: crypto.randomUUID(),
       type,
       title: questionTypes.find(item => item[0] === type)?.[1] || "New question",
       required: false,
-      options: ["Option 1", "Option 2"]
+      options: ["choice", "dropdown", "checkbox"].includes(type) ? ["Option 1", "Option 2"] : []
     };
     updateActive({ questions: [...(activeForm?.questions || []), question] });
     setShowTypes(false);
