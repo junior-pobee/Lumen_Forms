@@ -110,3 +110,28 @@
 .public-embedded .respondent-email{margin:20px 25px 0}
 .public-embedded .public-submit{margin:20px 25px 0}
 @media(max-width:600px){.public-shell{padding:18px 10px 35px}.public-form-card{border-radius:16px}.public-cover{height:82px}.public-form-heading{padding:23px 21px 18px}.public-form-heading h1{font-size:24px}.public-fields{padding:5px 21px}.respondent-email{margin:20px 21px 0}.public-submit{margin:20px 21px 0;width:calc(100% - 42px)}}
+
+.response-toolbar{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:25px 0 14px;padding:17px 19px;border:1px solid #e7ebf2;border-radius:14px;background:rgba(255,255,255,.75)}
+.response-toolbar>div{display:grid;gap:4px}
+.response-toolbar strong{font-size:14px}
+.response-toolbar small{font-size:12px;color:#8792a5}
+.response-list{display:grid;gap:10px}
+.response-item{display:flex;align-items:flex-start;gap:14px;padding:18px 19px;border:1px solid #e7ebf2;border-radius:14px;background:#fff}
+.response-item-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:11px;background:#eef2fb;color:#6075b3;flex-shrink:0}
+.response-item-main{min-width:0;display:grid;gap:5px}
+.response-item-main strong{font-size:14px}
+.response-item-main small{font-size:11px;color:#8792a5}
+.response-item-main p{font-size:12px;color:#68758c;line-height:1.6;margin:2px 0 0;overflow-wrap:anywhere}
+.analytics-stats{margin:26px 0}
+.performance-list{display:grid;gap:12px;margin-top:18px}
+.performance-row{display:grid;grid-template-columns:minmax(140px,1fr) auto;gap:10px 20px;padding:17px 19px;background:#fff;border:1px solid #e7ebf2;border-radius:13px}
+.performance-row>div:first-child{display:grid;gap:4px}
+.performance-row>div:first-child strong{font-size:13px}
+.performance-row small{font-size:11px;color:#8792a5}
+.performance-row>strong{font-size:12px;color:#5b6eaa}
+.performance-track{grid-column:1/-1;height:7px;border-radius:10px;background:#edf0f6;overflow:hidden}
+.performance-track span{display:block;height:100%;border-radius:10px;background:linear-gradient(90deg,#7389c5,#9db1e5)}
+.public-link-field{display:flex;gap:8px;margin:14px 0 20px}
+.public-link-field input{flex:1;min-width:0;border:1px solid #e0e6ef;border-radius:10px;padding:0 12px;font-size:12px;color:#68758c;background:#f8f9fc}
+.public-link-field .secondary-button{white-space:nowrap}
+@media(max-width:560px){.response-toolbar{align-items:flex-start;flex-direction:column}.public-link-field{flex-direction:column}.public-link-field input{height:42px}}
