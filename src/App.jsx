@@ -404,6 +404,133 @@ function App() {
     }
   };
 
+
+  const downloadExportFile = (form, kind) => {
+    const slug = (form.title || "lumen-form").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "lumen-form";
+    const schema = { formTitle: form.title, description: form.description || "", slug: form.slug, questions: (form.questions || []).map((q, index) => ({ id: q.id, name: "q_" + index, type: q.type, label: q.title, required: Boolean(q.required), options: q.options || [], placeholder: q.placeholder || "" })) };
+    const json = JSON.stringify(schema).replace(/</g, "\\u003c");
+    const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const fields = schema.questions.map(q => {
+      const req = q.required ? " required" : "";
+      if (q.type === "long") return `<label>${esc(q.label)}<textarea name="${q.name}" placeholder="${esc(q.placeholder)}"${req}></textarea></label>`;
+      if (["choice", "checkbox"].includes(q.type)) return `<fieldset><legend>${esc(q.label)}</legend>${q.options.map(option => `<label class="option"><input type="${q.type === "choice" ? "radio" : "checkbox"}" name="${q.name}" value="${esc(option)}"${q.type === "choice" ? req : ""}><span>${esc(option)}</span></label>`).join("")}</fieldset>`;
+      if (["dropdown", "rating"].includes(q.type)) return `<label>${esc(q.label)}<select name="${q.name}"${req}><option value="">Choose an option</option>${(q.type === "rating" ? [1,2,3,4,5] : q.options).map(option => `<option value="${esc(option)}">${esc(option)}</option>`).join("")}</select></label>`;
+      if (q.type === "file") return `<label>${esc(q.label)}<input type="text" name="${q.name}" placeholder="Configure file storage in your project"></label>`;
+      return `<label>${esc(q.label)}<input name="${q.name}" type="${["email","number","date"].includes(q.type) ? q.type : "text"}" placeholder="${esc(q.placeholder)}"${req}></label>`;
+    }).join("");
+    const exports = {
+      html: {
+        name: slug + ".html",
+        content: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(form.title)}</title><style>*{box-sizing:border-box}body{margin:0;padding:30px 16px;background:#f4f6fb;color:#1d2940;font:16px Arial}.card{max-width:680px;margin:auto;background:#fff;border:1px solid #e4e9f2;border-radius:18px;overflow:hidden}.cover{height:9px;background:#657bb5}.content{padding:30px}h1{margin:0 0 10px}p{color:#69768d;line-height:1.6}form{display:grid;gap:18px;margin-top:24px}label,fieldset{display:grid;gap:9px;font-weight:600}fieldset{border:0;padding:0;margin:0}.option{display:flex;align-items:center;font-weight:400}input,textarea,select{width:100%;padding:12px;border:1px solid #dce3ee;border-radius:9px;font:inherit}input[type=radio],input[type=checkbox]{width:auto;margin-right:9px}button{border:0;border-radius:9px;padding:13px 18px;background:#5269aa;color:white;font-weight:700;font:inherit}#status{font-size:14px;color:#5269aa;min-height:20px}</style></head><body><main class="card"><div class="cover"></div><div class="content"><h1>${esc(form.title)}</h1><p>${esc(form.description || "")}</p><form id="form">${fields}<label>Respondent email (optional)<input name="respondent_email" type="email"></label><button>Submit response</button><div id="status" role="status"></div></form></div></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>const FORM=${json};const SUPABASE_URL="https://YOUR_PROJECT.supabase.co";const SUPABASE_PUBLISHABLE_KEY="YOUR_SUPABASE_PUBLISHABLE_KEY";document.getElementById("form").addEventListener("submit",async e=>{e.preventDefault();const status=document.getElementById("status");if(SUPABASE_URL.includes("YOUR_PROJECT")||SUPABASE_PUBLISHABLE_KEY.includes("YOUR_SUPABASE")){status.textContent="Add your Supabase URL and publishable key first.";return}const data=new FormData(e.currentTarget);const answers={};FORM.questions.forEach(q=>answers[q.label]=q.type==="checkbox"?data.getAll(q.name):data.get(q.name)||"");status.textContent="Submitting...";try{const response=await fetch(SUPABASE_URL+"/rest/v1/form_submissions",{method:"POST",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+SUPABASE_PUBLISHABLE_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({form_slug:FORM.slug,form_title:FORM.formTitle,respondent_email:data.get("respondent_email")||null,answers})});if(!response.ok)throw new Error(await response.text());e.currentTarget.reset();status.textContent="Response submitted. Thank you."}catch(error){status.textContent="Submission failed: "+error.message}})</script></body></html>`
+      },
+      sql: {
+        name: "supabase-setup.sql",
+        content: `create table if not exists public.form_submissions (
+  id uuid primary key default gen_random_uuid(),
+  form_slug text not null,
+  form_title text not null,
+  respondent_email text,
+  answers jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+alter table public.form_submissions enable row level security;
+revoke all on table public.form_submissions from anon, authenticated;
+grant insert on table public.form_submissions to anon, authenticated;
+
+drop policy if exists "Allow public form submissions" on public.form_submissions;
+create policy "Allow public form submissions"
+on public.form_submissions for insert to anon, authenticated
+with check (
+  length(trim(form_slug)) between 1 and 100
+  and length(trim(form_title)) between 1 and 200
+  and jsonb_typeof(answers) = 'object'
+);
+`
+      },
+      react: {
+        name: "LumenForm.jsx",
+        content: `import { useState } from "react";
+
+export default function LumenForm({ supabase }) {
+  const form = ${json};
+  const [values, setValues] = useState({});
+  const [email, setEmail] = useState("");
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  const update = (id, value) => setValues(current => ({ ...current, [id]: value }));
+  const submit = async event => {
+    event.preventDefault();
+    setBusy(true);
+    setStatus("");
+    try {
+      const answers = Object.fromEntries(form.questions.map(q => [q.label, values[q.id] ?? ""]));
+      const { error } = await supabase.from("form_submissions").insert({ form_slug: form.slug, form_title: form.formTitle, respondent_email: email || null, answers });
+      if (error) throw error;
+      setValues({});
+      setEmail("");
+      setStatus("Response submitted.");
+    } catch (error) {
+      setStatus(error.message || "Submission failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <form onSubmit={submit}>
+    <h1>{form.formTitle}</h1>
+    <p>{form.description}</p>
+    {form.questions.map(q => <label key={q.id} style={{ display: "grid", gap: 8, margin: "18px 0" }}>
+      <span>{q.label}{q.required ? " *" : ""}</span>
+      {q.type === "long" ? <textarea required={q.required} value={values[q.id] || ""} placeholder={q.placeholder} onChange={e => update(q.id, e.target.value)} /> :
+      ["choice", "dropdown", "rating"].includes(q.type) ? <select required={q.required} value={values[q.id] || ""} onChange={e => update(q.id, e.target.value)}><option value="">Choose an option</option>{(q.type === "rating" ? [1,2,3,4,5] : q.options).map(option => <option key={option}>{option}</option>)}</select> :
+      q.type === "checkbox" ? q.options.map(option => <span key={option}><input type="checkbox" checked={(values[q.id] || []).includes(option)} onChange={e => update(q.id, e.target.checked ? [...(values[q.id] || []), option] : (values[q.id] || []).filter(item => item !== option))} /> {option}</span>) :
+      <input type={["email","number","date"].includes(q.type) ? q.type : "text"} required={q.required} value={values[q.id] || ""} placeholder={q.placeholder} onChange={e => update(q.id, e.target.value)} />}
+    </label>)}
+    <label>Email (optional)<input type="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
+    <button disabled={busy}>{busy ? "Submitting..." : "Submit response"}</button>
+    <p role="status">{status}</p>
+  </form>;
+}
+`
+      },
+      guide: {
+        name: "README.md",
+        content: `# ${form.title}
+
+This export includes a standalone HTML front end, a reusable React component and a starter Supabase backend.
+
+## Setup
+
+1. Create your own Supabase project.
+2. Run supabase-setup.sql in the Supabase SQL Editor.
+3. In ${slug}.html, replace YOUR_PROJECT and YOUR_SUPABASE_PUBLISHABLE_KEY with your own project URL and publishable key.
+4. Deploy the HTML file, or copy LumenForm.jsx into your React project.
+5. For React, create a Supabase client and pass it as the supabase prop: <LumenForm supabase={supabase} />.
+
+## Backend
+
+Submissions are stored in public.form_submissions. Public users can insert submissions, but there is no public read policy. View submissions through your Supabase dashboard. Add authenticated owner-specific read policies before building a private response dashboard.
+
+Never put a service-role or secret key in browser code. The publishable key is intended for client-side use.
+
+File upload questions require a storage bucket and upload implementation in your own project.
+`
+      }
+    };
+    const file = exports[kind];
+    if (!file) return;
+    const blob = new Blob([file.content], { type: (kind === "html" ? "text/html" : kind === "sql" ? "text/sql" : kind === "guide" ? "text/markdown" : "text/plain") + ";charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = file.name;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify(file.name + " downloaded");
+  };
+
   const uploadPublicFile = async (questionId, file) => {
     setPublicUploading(true);
     setPublicError("");
@@ -577,7 +704,7 @@ function App() {
 
       {preview && activeForm && <PreviewForm form={activeForm} onClose={() => setPreview(false)} />}
 
-      {publishPanel && activeForm && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setPublishPanel(false)}><div className="modal publish-modal"><button className="modal-close" onClick={() => setPublishPanel(false)}><X size={18} /></button><div className="modal-icon"><Share2 size={21} /></div><span className="eyebrow">SHARE YOUR FORM</span><h2>Ready to reach people?</h2><p>Your form is published. Share its public link with respondents.</p><div className="public-link-field"><input readOnly value={`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`} /><button className="secondary-button" onClick={() => copyText(`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`)}><Copy size={15} /> Copy link</button></div><div className="qr-share"><QRCodeSVG value={`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`} size={132} level="M" /><div><strong>Share with a QR code</strong><small>Anyone can scan this code to open your published form.</small></div></div><div className="share-option"><div><Blocks size={18} /><span><strong>Website embed</strong><small>Embed this published form on another website.</small></span></div><button className="secondary-button" onClick={() => copyText(`<iframe src="${window.location.origin}${window.location.pathname}?form=${activeForm.slug}&embed=1" width="100%" height="700" frameborder="0"></iframe>`)}><Copy size={14} /> Copy code</button></div><div className="share-option"><div><Blocks size={18} /><span><strong>Website embed</strong><small>Place your form inside another website.</small></span></div><span className="coming-soon">NEXT STEP</span></div><div className="share-option"><div><Globe2 size={18} /><span><strong>QR code</strong><small>Let people open your form by scanning.</small></span></div><span className="coming-soon">NEXT STEP</span></div><button className="primary-button modal-submit" onClick={() => setPublishPanel(false)}>Got it <Check size={16} /></button></div></div>}
+      {publishPanel && activeForm && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setPublishPanel(false)}><div className="modal publish-modal"><button className="modal-close" onClick={() => setPublishPanel(false)}><X size={18} /></button><div className="modal-icon"><Share2 size={21} /></div><span className="eyebrow">SHARE YOUR FORM</span><h2>Ready to reach people?</h2><p>Your form is published. Share its public link with respondents.</p><div className="public-link-field"><input readOnly value={`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`} /><button className="secondary-button" onClick={() => copyText(`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`)}><Copy size={15} /> Copy link</button></div><div className="qr-share"><QRCodeSVG value={`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`} size={132} level="M" /><div><strong>Share with a QR code</strong><small>Anyone can scan this code to open your published form.</small></div></div><div className="share-option"><div><Blocks size={18} /><span><strong>Website embed</strong><small>Embed this published form on another website.</small></span></div><button className="secondary-button" onClick={() => copyText(`<iframe src="${window.location.origin}${window.location.pathname}?form=${activeForm.slug}&embed=1" width="100%" height="700" frameborder="0"></iframe>`)}><Copy size={14} /> Copy code</button></div><div className="export-heading"><strong>Download and use in your own project</strong><small>Export the front end and starter backend. Connect the files to your own Supabase project.</small></div><div className="export-grid"><button className="secondary-button" onClick={() => downloadExportFile(activeForm, "html")}><ArrowDown size={14} /> HTML form</button><button className="secondary-button" onClick={() => downloadExportFile(activeForm, "react")}><ArrowDown size={14} /> React component</button><button className="secondary-button" onClick={() => downloadExportFile(activeForm, "sql")}><ArrowDown size={14} /> Backend SQL</button><button className="secondary-button" onClick={() => downloadExportFile(activeForm, "guide")}><ArrowDown size={14} /> Setup guide</button></div><button className="primary-button modal-submit" onClick={() => setPublishPanel(false)}>Got it <Check size={16} /></button></div></div>}
 
       {toast && <div className="toast"><Check size={16} /> {toast}</div>}
       <footer className="app-footer"> <span>✦</span> A Grand Lumen experience <span>·</span> Stay Stoic. Stay Becoming.</footer>
