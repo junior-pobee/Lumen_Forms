@@ -110,7 +110,8 @@ function App() {
           type: fromDatabaseType(question.type),
           title: question.label,
           required: question.required,
-          options: Array.isArray(question.options) ? question.options : []
+          options: Array.isArray(question.options) ? question.options : [],
+          placeholder: !Array.isArray(question.options) ? question.options?.placeholder || "" : ""
         }))
       }));
       setForms(loaded);
@@ -139,7 +140,7 @@ function App() {
         type: toDatabaseType(question.type),
         label: question.title || "Untitled question",
         required: Boolean(question.required),
-        options: question.options || []
+        options: ["choice", "dropdown", "checkbox"].includes(question.type) ? question.options || [] : { placeholder: question.placeholder || "" }
       }));
       if (rows.length) {
         const { error } = await supabase.from("lf_questions").upsert(rows, { onConflict: "id" });
@@ -178,8 +179,10 @@ function App() {
           type: fromDatabaseType(question.type),
           title: question.label,
           description: question.description,
+          placeholder: !Array.isArray(question.options) ? question.options?.placeholder || "" : "",
           required: question.required,
-          options: Array.isArray(question.options) ? question.options : []
+          options: Array.isArray(question.options) ? question.options : [],
+          placeholder: !Array.isArray(question.options) ? question.options?.placeholder || "" : ""
         }))
       });
       setPublicLoading(false);
@@ -243,7 +246,7 @@ function App() {
       type: toDatabaseType(question.type),
       label: question.title,
       required: question.required,
-      options: []
+      options: ["choice", "dropdown", "checkbox"].includes(question.type) ? [] : { placeholder: question.placeholder || "" }
     }));
     const { error: questionError } = await supabase.from("lf_questions").insert(questions);
     if (questionError) {
@@ -261,7 +264,8 @@ function App() {
         type: fromDatabaseType(question.type),
         title: question.label,
         required: question.required,
-        options: []
+        options: [],
+        placeholder: ""
       })),
       status: "Draft",
       responses: 0,
@@ -503,7 +507,7 @@ function App() {
                     <article className="question-card" key={question.id}>
                       <div className="question-card-top"><span className="question-number">QUESTION {String(index + 1).padStart(2, "0")}</span><div><button className="tiny-icon" onClick={() => deleteQuestion(question.id)} aria-label="Delete question"><Trash2 size={15} /></button></div></div>
                       <input className="question-title" value={question.title} onChange={event => updateQuestion(question.id, { title: event.target.value })} aria-label="Question title" />
-                      {["choice", "dropdown", "checkbox"].includes(question.type) ? <div className="option-list">{(question.options || []).map((option, optionIndex) => <div className="option-row" key={optionIndex}><span className="option-dot" /><input value={option} onChange={event => updateQuestion(question.id, { options: question.options.map((value, i) => i === optionIndex ? event.target.value : value) })} /></div>)}<button className="add-option" onClick={() => updateQuestion(question.id, { options: [...(question.options || []), `Option ${(question.options || []).length + 1}`] })}><Plus size={13} /> Add option</button></div> : <div className="answer-placeholder">{question.type === "long" ? "Long answer text" : question.type === "file" ? "Upload a file" : question.type === "date" ? "Select a date" : "Your answer"}</div>}
+                      {["choice", "dropdown", "checkbox"].includes(question.type) ? <div className="option-list">{(question.options || []).map((option, optionIndex) => <div className="option-row" key={optionIndex}><span className="option-dot" /><input value={option} onChange={event => updateQuestion(question.id, { options: question.options.map((value, i) => i === optionIndex ? event.target.value : value) })} /></div>)}<button type="button" className="add-option" onClick={() => updateQuestion(question.id, { options: [...(question.options || []), `Option ${(question.options || []).length + 1}`] })}><Plus size={13} /> Add option</button></div> : <><div className="answer-placeholder">{question.type === "long" ? "Long answer text" : question.type === "file" ? "Upload a file" : question.type === "date" ? "Select a date" : "Your answer"}</div>{question.type !== "file" && <input className="placeholder-editor" value={question.placeholder || ""} onChange={event => updateQuestion(question.id, { placeholder: event.target.value })} placeholder="Customise the answer placeholder..." aria-label="Answer placeholder" />}</>}
                       <div className="question-footer"><span>{questionTypes.find(item => item[0] === question.type)?.[1] || question.type}</span><label className="required-toggle"><input type="checkbox" checked={question.required} onChange={event => updateQuestion(question.id, { required: event.target.checked })} /> Required</label></div>
                     </article>
                   ))}
@@ -531,7 +535,7 @@ function App() {
 
       {showCreate && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setShowCreate(false)}><div className="modal"><button className="modal-close" onClick={() => setShowCreate(false)}><X size={18} /></button><div className="modal-icon"><FilePlus2 size={21} /></div><span className="eyebrow">NEW PROJECT</span><h2>Create a form</h2><p>Give your form a name. You can change everything later.</p><label className="field-label">Form name</label><input className="modal-input" autoFocus value={formName} onChange={event => setFormName(event.target.value)} placeholder="e.g. Customer feedback" /><label className="field-label">Description <span>Optional</span></label><textarea className="modal-input modal-textarea" value={formDescription} onChange={event => setFormDescription(event.target.value)} placeholder="What is this form for?" /><button className="primary-button modal-submit" onClick={createForm}>Create form <ArrowRight size={16} /></button></div></div>}
 
-      {preview && activeForm && <div className="preview-overlay"><header><button className="back-link" onClick={() => setPreview(false)}><X size={17} /> Close preview</button><span>PREVIEW MODE</span><div /></header><div className="preview-page"><div className="preview-brand"><span className="brand-mark"><span /></span> LUMEN FORMS</div><div className="preview-form"><div className="preview-cover" /><h1>{activeForm.title}</h1><p>{activeForm.description}</p>{activeForm.questions.map((question, index) => <div className="preview-question" key={question.id}><label>{question.title}{question.required && <b> *</b>}</label>{["choice", "dropdown", "checkbox"].includes(question.type) ? (question.options || []).map(option => <div className="preview-option" key={option}><span />{option}</div>) : <div className="preview-answer">{question.type === "long" ? "Long answer" : "Your answer"}</div>}</div>)}<button className="primary-button" onClick={() => notify("Preview mode does not submit responses.")}>Submit response <ArrowRight size={15} /></button><small>Powered by Lumen Forms</small></div></div></div>}
+      {preview && activeForm && <PreviewForm form={activeForm} onClose={() => setPreview(false)} />}
 
       {publishPanel && activeForm && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setPublishPanel(false)}><div className="modal publish-modal"><button className="modal-close" onClick={() => setPublishPanel(false)}><X size={18} /></button><div className="modal-icon"><Share2 size={21} /></div><span className="eyebrow">SHARE YOUR FORM</span><h2>Ready to reach people?</h2><p>Your form is published. Share its public link with respondents.</p><div className="public-link-field"><input readOnly value={`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`} /><button className="secondary-button" onClick={() => copyText(`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`)}><Copy size={15} /> Copy link</button></div><div className="qr-share"><QRCodeSVG value={`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`} size={132} level="M" /><div><strong>Share with a QR code</strong><small>Anyone can scan this code to open your published form.</small></div></div><div className="share-option"><div><Blocks size={18} /><span><strong>Website embed</strong><small>Embed this published form on another website.</small></span></div><button className="secondary-button" onClick={() => copyText(`<iframe src="${window.location.origin}${window.location.pathname}?form=${activeForm.slug}&embed=1" width="100%" height="700" frameborder="0"></iframe>`)}><Copy size={14} /> Copy code</button></div><div className="share-option"><div><Blocks size={18} /><span><strong>Website embed</strong><small>Place your form inside another website.</small></span></div><span className="coming-soon">NEXT STEP</span></div><div className="share-option"><div><Globe2 size={18} /><span><strong>QR code</strong><small>Let people open your form by scanning.</small></span></div><span className="coming-soon">NEXT STEP</span></div><button className="primary-button modal-submit" onClick={() => setPublishPanel(false)}>Got it <Check size={16} /></button></div></div>}
 
@@ -561,9 +565,9 @@ function PublicForm({ form, loading, values, setValues, email, setEmail, submitt
             question.type === "choice" ? question.options.map(option => <label className="public-option" key={option}><input type="radio" name={question.id} value={option} checked={values[question.id] === option} required={question.required} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))} />{option}</label>) :
             question.type === "checkbox" ? question.options.map(option => <label className="public-option" key={option}><input type="checkbox" checked={(values[question.id] || []).includes(option)} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.checked ? [...(current[question.id] || []), option] : (current[question.id] || []).filter(value => value !== option) }))} />{option}</label>) :
             question.type === "rating" ? <div className="rating-options">{[1,2,3,4,5].map(value => <button type="button" className={values[question.id] === value ? "rating-selected" : ""} key={value} onClick={() => setValues(current => ({ ...current, [question.id]: value }))}>{value}</button>)}</div> :
-            question.type === "long" ? <textarea className="public-long-answer" required={question.required} value={values[question.id] || ""} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))} placeholder="Write your response..." /> :
+            question.type === "long" ? <textarea className="public-long-answer" required={question.required} value={values[question.id] || ""} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))} placeholder={question.placeholder || "Write your response..."} /> :
             question.type === "file" ? <div className="public-file-upload"><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain" required={question.required && !values[question.id]} onChange={event => { const file = event.target.files?.[0]; if (file) onFileUpload(question.id, file); }} /><small>{uploading ? "Uploading file..." : values[question.id]?.name || "Maximum file size: 10 MB. PDF, images or text files."}</small></div> :
-            <input type={question.type === "email" ? "email" : question.type === "number" ? "number" : question.type === "date" ? "date" : "text"} required={question.required} value={values[question.id] || ""} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))} placeholder={question.type === "long" ? "Your response" : "Type your answer"} />}
+            <input type={question.type === "email" ? "email" : question.type === "number" ? "number" : question.type === "date" ? "date" : "text"} required={question.required} value={values[question.id] || ""} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))} placeholder={question.placeholder || "Type your answer"} />}
           </div>)}
         </div>
         {error && <div className="auth-message">{error}</div>}
@@ -605,3 +609,9 @@ function FormList({ forms, openForm, emptyAction }) {
 }
 
 export default App;
+
+function PreviewForm({ form, onClose }) {
+  const [values, setValues] = useState({});
+  const setValue = (id, value) => setValues(current => ({ ...current, [id]: value }));
+  return <div className="preview-overlay"><header><button className="back-link" onClick={onClose}><X size={17} /> Close preview</button><span>INTERACTIVE PREVIEW</span><div /></header><div className="preview-page"><div className="preview-brand"><span className="brand-mark"><span /></span> LUMEN FORMS</div><form className="preview-form" onSubmit={event => event.preventDefault()}><div className="preview-cover" /><h1>{form.title}</h1><p>{form.description}</p>{form.questions.map(question => <div className="preview-question" key={question.id}><label>{question.title}{question.required && <b> *</b>}</label>{question.type === "choice" && (question.options || []).map(option => <label className="preview-option" key={option}><input type="radio" name={String(question.id)} checked={values[question.id] === option} required={question.required} onChange={() => setValue(question.id, option)} />{option}</label>)}{question.type === "checkbox" && (question.options || []).map(option => <label className="preview-option" key={option}><input type="checkbox" checked={(values[question.id] || []).includes(option)} onChange={event => setValue(question.id, event.target.checked ? [...(values[question.id] || []), option] : (values[question.id] || []).filter(item => item !== option))} />{option}</label>)}{question.type === "dropdown" && <select value={values[question.id] || ""} required={question.required} onChange={event => setValue(question.id, event.target.value)}><option value="">Choose an option</option>{(question.options || []).map(option => <option key={option} value={option}>{option}</option>)}</select>}{question.type === "rating" && <div className="rating-options">{[1,2,3,4,5].map(value => <button type="button" key={value} className={values[question.id] === value ? "rating-selected" : ""} onClick={() => setValue(question.id, value)}>{value}</button>)}</div>}{question.type === "file" && <div className="preview-answer">File upload is available on the published form.</div>}{question.type === "long" && <textarea className="public-long-answer" value={values[question.id] || ""} required={question.required} placeholder={question.placeholder || "Write your response..."} onChange={event => setValue(question.id, event.target.value)} />}{["short", "email", "number", "date"].includes(question.type) && <input type={question.type === "short" ? "text" : question.type} value={values[question.id] || ""} required={question.required} placeholder={question.placeholder || "Type your answer"} onChange={event => setValue(question.id, event.target.value)} />}</div>)}<button className="primary-button" type="submit">Test submit <ArrowRight size={15} /></button><small>Preview responses are temporary and are not submitted.</small></form></div></div>;
+}
