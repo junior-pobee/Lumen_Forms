@@ -58,7 +58,7 @@ function App() {
   const [publicLoading, setPublicLoading] = useState(Boolean(new URLSearchParams(window.location.search).get("form")));
   const [publicValues, setPublicValues] = useState({});
   const [publicEmail, setPublicEmail] = useState("");
-  const [publicSubmitting, setPublicSubmitting] = useState(false);
+  const [publicSubmitting, setPublicSubmitting] = useState(false);\n  const [publicUploading, setPublicUploading] = useState(false);
   const [publicSubmitted, setPublicSubmitted] = useState(false);
   const [publicError, setPublicError] = useState("");
   const publicSlug = new URLSearchParams(window.location.search).get("form");
@@ -369,6 +369,19 @@ function App() {
     }
   };
 
+  const uploadPublicFile = async (questionId, file) => {
+    setPublicUploading(true);
+    setPublicError("");
+    const payload = new FormData();
+    payload.append("slug", publicSlug);
+    payload.append("question_id", questionId);
+    payload.append("file", file);
+    const { data, error } = await supabase.functions.invoke("lf-upload", { body: payload });
+    if (error) setPublicError(error.message || "The file could not be uploaded.");
+    else setPublicValues(current => ({ ...current, [questionId]: data }));
+    setPublicUploading(false);
+  };
+
   const submitPublicForm = async event => {
     event.preventDefault();
     setPublicSubmitting(true);
@@ -470,7 +483,7 @@ function App() {
 
             {page === "templates" && <><div className="page-heading"><div><div className="eyebrow">GET A HEAD START</div><h1>Form templates</h1><p>Start with a structure and make it your own.</p></div></div><div className="template-grid">{[["Contact form","Collect messages and enquiries.","✉",["short","email","long"]],["Event registration","Manage sign-ups for your next event.","◈",["short","email","choice"]],["Job application","Gather candidate information.","▤",["short","email","long","file"]],["Customer feedback","Understand the customer experience.","☆",["choice","rating","long"]],["School admission","Collect student and guardian details.","⌂",["short","date","email","long"]],["Product order","Collect order and delivery details.","◇",["short","number","dropdown"]]].map(([title, description, glyph, types]) => <button className="template-card" key={title} onClick={() => createTemplate(title, description, types)}><span className="template-glyph">{glyph}</span><strong>{title}</strong><p>{description}</p><span className="template-use">Use template <ArrowRight size={14} /></span></button>)}</div></>}
 
-            {page === "responses" && <><div className="page-heading"><div><div className="eyebrow">WHAT PEOPLE ARE SAYING</div><h1>Responses</h1><p>All submissions from your published forms, together.</p></div></div>{responses.length ? <><div className="response-toolbar"><div><strong>{responses.length} submissions</strong><small>Responses across your published forms</small></div><button className="secondary-button" onClick={exportResponses}><Upload size={15} /> Export CSV</button></div><div className="response-list">{responses.map(response => { const formTitle = Array.isArray(response.lf_forms) ? response.lf_forms[0]?.title : response.lf_forms?.title; return <article className="response-item" key={response.id}><div className="response-item-icon"><ClipboardList size={18} /></div><div className="response-item-main"><strong>{formTitle || "Form response"}</strong><small>{new Date(response.submitted_at).toLocaleString()} {response.respondent_email ? `· ${response.respondent_email}` : ""}</small><p>{(response.lf_answers || []).slice(0, 3).map(answer => `${answer.lf_questions?.label || "Answer"}: ${Array.isArray(answer.answer) ? answer.answer.join(", ") : String(answer.answer ?? "")}`).join(" · ")}</p></div></article>; })}</div></> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={25} /></div><h3>No responses yet</h3><p>Once people submit your published forms, responses will appear here.</p><button className="secondary-button" onClick={() => setPage("forms")}>Explore your forms <ArrowRight size={15} /></button></div>}</>}
+            {page === "responses" && <><div className="page-heading"><div><div className="eyebrow">WHAT PEOPLE ARE SAYING</div><h1>Responses</h1><p>All submissions from your published forms, together.</p></div></div>{responses.length ? <><div className="response-toolbar"><div><strong>{responses.length} submissions</strong><small>Responses across your published forms</small></div><button className="secondary-button" onClick={exportResponses}><Upload size={15} /> Export CSV</button></div><div className="response-list">{responses.map(response => { const formTitle = Array.isArray(response.lf_forms) ? response.lf_forms[0]?.title : response.lf_forms?.title; return <article className="response-item" key={response.id}><div className="response-item-icon"><ClipboardList size={18} /></div><div className="response-item-main"><strong>{formTitle || "Form response"}</strong><small>{new Date(response.submitted_at).toLocaleString()} {response.respondent_email ? `· ${response.respondent_email}` : ""}</small><p>{(response.lf_answers || []).slice(0, 3).map(answer => `${answer.lf_questions?.label || "Answer"}: ${Array.isArray(answer.answer) ? answer.answer.join(", ") : (typeof answer.answer === "object" && answer.answer !== null ? answer.answer.name || JSON.stringify(answer.answer) : String(answer.answer ?? ""))}`).join(" · ")}</p></div></article>; })}</div></> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={25} /></div><h3>No responses yet</h3><p>Once people submit your published forms, responses will appear here.</p><button className="secondary-button" onClick={() => setPage("forms")}>Explore your forms <ArrowRight size={15} /></button></div>}</>}
 
             {page === "analytics" && <><div className="page-heading"><div><div className="eyebrow">UNDERSTAND YOUR REACH</div><h1>Analytics</h1><p>See how your forms are performing.</p></div></div><div className="stats-grid analytics-stats"><div className="stat-card"><span>Total forms</span><strong>{forms.length}</strong><div><FileText size={16} /> Created in your workspace</div></div><div className="stat-card"><span>Total responses</span><strong>{responses.length}</strong><div><Activity size={16} /> Submissions received</div></div><div className="stat-card"><span>Published forms</span><strong>{forms.filter(form => form.status === "Published").length}</strong><div><Globe2 size={16} /> Currently live</div></div></div><div className="section-heading"><div><h2>Form performance</h2><p>Response totals for each form.</p></div></div><div className="performance-list">{forms.map(form => <div className="performance-row" key={form.id}><div><strong>{form.title}</strong><small>{form.status}</small></div><strong>{form.responses || 0} responses</strong><div className="performance-track"><span style={{ width: `${responses.length ? Math.max(4, (form.responses / Math.max(...forms.map(item => item.responses || 0), 1)) * 100) : 0}%` }} /></div></div>)}</div></>}
           </section>
@@ -491,7 +504,7 @@ function App() {
 
 
 
-function PublicForm({ form, loading, values, setValues, email, setEmail, submitting, submitted, error, onSubmit, embedded }) {
+function PublicForm({ form, loading, values, setValues, email, setEmail, submitting, uploading, submitted, error, onSubmit, onFileUpload, embedded }) {
   if (loading) return <div className="auth-loading"><span className="brand-mark"><span /></span><p>Loading form...</p></div>;
   if (!form) return <main className="public-shell"><div className="public-notice"><div className="empty-icon"><FileText size={25} /></div><h1>Form unavailable</h1><p>{error || "This form may have been unpublished or removed."}</p></div></main>;
   if (submitted) return <main className="public-shell"><div className="public-notice"><div className="success-mark"><Check size={25} /></div><h1>Response submitted</h1><p>Thank you. Your response has been received successfully.</p></div></main>;
@@ -509,13 +522,13 @@ function PublicForm({ form, loading, values, setValues, email, setEmail, submitt
             question.type === "choice" ? question.options.map(option => <label className="public-option" key={option}><input type="radio" name={question.id} value={option} checked={values[question.id] === option} required={question.required} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))} />{option}</label>) :
             question.type === "checkbox" ? question.options.map(option => <label className="public-option" key={option}><input type="checkbox" checked={(values[question.id] || []).includes(option)} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.checked ? [...(current[question.id] || []), option] : (current[question.id] || []).filter(value => value !== option) }))} />{option}</label>) :
             question.type === "rating" ? <div className="rating-options">{[1,2,3,4,5].map(value => <button type="button" className={values[question.id] === value ? "rating-selected" : ""} key={value} onClick={() => setValues(current => ({ ...current, [question.id]: value }))}>{value}</button>)}</div> :
-            question.type === "long" ? <textarea className="public-long-answer" required={question.required} value={values[question.id] || ""} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))} placeholder="Write your response..." /> :\n            question.type === "file" ? <div className="file-unavailable">File upload will be available shortly.</div> :
+            question.type === "long" ? <textarea className="public-long-answer" required={question.required} value={values[question.id] || ""} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))} placeholder="Write your response..." /> :\n            question.type === "file" ? <div className="public-file-upload"><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain" required={question.required && !values[question.id]} onChange={event => { const file = event.target.files?.[0]; if (file) onFileUpload(question.id, file); }} /><small>{uploading ? "Uploading file..." : values[question.id]?.name || "Maximum file size: 10 MB. PDF, images or text files."}</small></div> :
             <input type={question.type === "email" ? "email" : question.type === "number" ? "number" : question.type === "date" ? "date" : "text"} required={question.required} value={values[question.id] || ""} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))} placeholder={question.type === "long" ? "Your response" : "Type your answer"} />}
           </div>)}
         </div>
         {error && <div className="auth-message">{error}</div>}
         <label className="respondent-email">Email for receipt (optional)<input type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="name@example.com" /></label>
-        <button className="primary-button public-submit" type="submit" disabled={submitting}>{submitting ? "Submitting..." : "Submit response"} <ArrowRight size={16} /></button>
+        <button className="primary-button public-submit" type="submit" disabled={submitting || uploading}>{uploading ? "Uploading file..." : submitting ? "Submitting..." : "Submit response"} <ArrowRight size={16} /></button>
         {!embedded && <div className="public-powered">Powered by Lumen Forms · A Grand Lumen experience</div>}
       </form>
     </main>
