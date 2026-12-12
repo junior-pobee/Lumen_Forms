@@ -58,7 +58,8 @@ function App() {
   const [publicLoading, setPublicLoading] = useState(Boolean(new URLSearchParams(window.location.search).get("form")));
   const [publicValues, setPublicValues] = useState({});
   const [publicEmail, setPublicEmail] = useState("");
-  const [publicSubmitting, setPublicSubmitting] = useState(false);\n  const [publicUploading, setPublicUploading] = useState(false);
+  const [publicSubmitting, setPublicSubmitting] = useState(false);
+  const [publicUploading, setPublicUploading] = useState(false);
   const [publicSubmitted, setPublicSubmitted] = useState(false);
   const [publicError, setPublicError] = useState("");
   const publicSlug = new URLSearchParams(window.location.search).get("form");
@@ -350,7 +351,7 @@ function App() {
       const formName = Array.isArray(response.lf_forms) ? response.lf_forms[0]?.title : response.lf_forms?.title;
       rows.push([formName || "Form", response.submitted_at, response.respondent_email || "", answers]);
     });
-    const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(",")).join("\\n");
+    const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -522,7 +523,8 @@ function PublicForm({ form, loading, values, setValues, email, setEmail, submitt
             question.type === "choice" ? question.options.map(option => <label className="public-option" key={option}><input type="radio" name={question.id} value={option} checked={values[question.id] === option} required={question.required} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))} />{option}</label>) :
             question.type === "checkbox" ? question.options.map(option => <label className="public-option" key={option}><input type="checkbox" checked={(values[question.id] || []).includes(option)} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.checked ? [...(current[question.id] || []), option] : (current[question.id] || []).filter(value => value !== option) }))} />{option}</label>) :
             question.type === "rating" ? <div className="rating-options">{[1,2,3,4,5].map(value => <button type="button" className={values[question.id] === value ? "rating-selected" : ""} key={value} onClick={() => setValues(current => ({ ...current, [question.id]: value }))}>{value}</button>)}</div> :
-            question.type === "long" ? <textarea className="public-long-answer" required={question.required} value={values[question.id] || ""} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))} placeholder="Write your response..." /> :\n            question.type === "file" ? <div className="public-file-upload"><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain" required={question.required && !values[question.id]} onChange={event => { const file = event.target.files?.[0]; if (file) onFileUpload(question.id, file); }} /><small>{uploading ? "Uploading file..." : values[question.id]?.name || "Maximum file size: 10 MB. PDF, images or text files."}</small></div> :
+            question.type === "long" ? <textarea className="public-long-answer" required={question.required} value={values[question.id] || ""} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))} placeholder="Write your response..." /> :
+            question.type === "file" ? <div className="public-file-upload"><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain" required={question.required && !values[question.id]} onChange={event => { const file = event.target.files?.[0]; if (file) onFileUpload(question.id, file); }} /><small>{uploading ? "Uploading file..." : values[question.id]?.name || "Maximum file size: 10 MB. PDF, images or text files."}</small></div> :
             <input type={question.type === "email" ? "email" : question.type === "number" ? "number" : question.type === "date" ? "date" : "text"} required={question.required} value={values[question.id] || ""} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))} placeholder={question.type === "long" ? "Your response" : "Type your answer"} />}
           </div>)}
         </div>
