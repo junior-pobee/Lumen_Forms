@@ -94,6 +94,8 @@ function App() {
         notify(error.message);
         return;
       }
+      const { data: submissionRows } = await supabase.from("lf_submissions").select("form_id");
+      const responseCounts = (submissionRows || []).reduce((counts, row) => { counts[row.form_id] = (counts[row.form_id] || 0) + 1; return counts; }, {});
       const loaded = (data || []).map(form => ({
         id: form.id,
         slug: form.slug,
