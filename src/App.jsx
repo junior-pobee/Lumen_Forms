@@ -66,9 +66,14 @@ function App() {
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;
+      if (error) setAuthMessage(error.message);
       setUser(data.session?.user || null);
+      setAuthReady(true);
+    }).catch(error => {
+      if (!active) return;
+      setAuthMessage(error.message || "Unable to connect to your account.");
       setAuthReady(true);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -402,32 +407,42 @@ function App() {
   const uploadPublicFile = async (questionId, file) => {
     setPublicUploading(true);
     setPublicError("");
-    const payload = new FormData();
-    payload.append("slug", publicSlug);
-    payload.append("question_id", questionId);
-    payload.append("file", file);
-    const { data, error } = await supabase.functions.invoke("lf-upload", { body: payload });
-    if (error) setPublicError(error.message || "The file could not be uploaded.");
-    else setPublicValues(current => ({ ...current, [questionId]: data }));
-    setPublicUploading(false);
+    try {
+      const payload = new FormData();
+      payload.append("slug", publicSlug);
+      payload.append("question_id", questionId);
+      payload.append("file", file);
+      const { data, error } = await supabase.functions.invoke("lf-upload", { body: payload });
+      if (error) throw error;
+      setPublicValues(current => ({ ...current, [questionId]: data }));
+    } catch (error) {
+      setPublicError(error.message || "The file could not be uploaded.");
+    } finally {
+      setPublicUploading(false);
+    }
   };
 
   const submitPublicForm = async event => {
     event.preventDefault();
     setPublicSubmitting(true);
     setPublicError("");
-    const answers = (publicForm?.questions || []).map(question => ({
-      question_id: question.id,
-      answer: publicValues[question.id] ?? null
-    }));
-    const { error } = await supabase.rpc("lf_submit_form", {
-      p_slug: publicSlug,
-      p_answers: answers,
-      p_respondent_email: publicEmail.trim() || null
-    });
-    if (error) setPublicError(error.message);
-    else setPublicSubmitted(true);
-    setPublicSubmitting(false);
+    try {
+      const answers = (publicForm?.questions || []).map(question => ({
+        question_id: question.id,
+        answer: publicValues[question.id] ?? null
+      }));
+      const { error } = await supabase.rpc("lf_submit_form", {
+        p_slug: publicSlug,
+        p_answers: answers,
+        p_respondent_email: publicEmail.trim() || null
+      });
+      if (error) throw error;
+      setPublicSubmitted(true);
+    } catch (error) {
+      setPublicError(error.message || "Your response could not be submitted.");
+    } finally {
+      setPublicSubmitting(false);
+    }
   };
 
   const navItems = [
