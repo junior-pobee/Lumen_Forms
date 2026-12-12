@@ -411,6 +411,44 @@ function App() {
 
   const startNew = () => setShowCreate(true);
 
+  if (!authReady && !publicSlug) {
+    return <div className="auth-loading"><span className="brand-mark"><span /></span><p>Loading Lumen Forms...</p></div>;
+  }
+
+  if (publicSlug) {
+    return <PublicForm
+      form={publicForm}
+      loading={publicLoading}
+      values={publicValues}
+      setValues={setPublicValues}
+      email={publicEmail}
+      setEmail={setPublicEmail}
+      submitting={publicSubmitting}
+      uploading={publicUploading}
+      submitted={publicSubmitted}
+      error={publicError}
+      onSubmit={submitPublicForm}
+      onFileUpload={uploadPublicFile}
+      embedded={new URLSearchParams(window.location.search).get("embed") === "1"}
+    />;
+  }
+
+  if (!user) {
+    return <AuthScreen
+      mode={authMode}
+      setMode={setAuthMode}
+      email={authEmail}
+      setEmail={setAuthEmail}
+      password={authPassword}
+      setPassword={setAuthPassword}
+      name={authName}
+      setName={setAuthName}
+      busy={authBusy}
+      message={authMessage}
+      onSubmit={submitAuth}
+    />;
+  }
+
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
