@@ -1,0 +1,215 @@
+import { useMemo, useState } from "react";
+import {
+  Activity, ArrowDown, ArrowLeft, ArrowRight, BarChart3, Bell, Blocks,
+  Check, ChevronDown, CircleHelp, ClipboardList, Copy, ExternalLink,
+  FilePlus2, FileText, Globe2, LayoutDashboard, Link2, Menu, MoreHorizontal,
+  Plus, Search, Settings2, Share2, Sparkles, SquarePen, Trash2, Type,
+  Upload, Users, X
+} from "lucide-react";
+
+const starterQuestions = [
+  { id: 1, type: "short", title: "Full name", required: true },
+  { id: 2, type: "email", title: "Email address", required: true },
+  { id: 3, type: "long", title: "Tell us a little about yourself", required: false }
+];
+
+const questionTypes = [
+  ["short", "Short answer", "Aa"],
+  ["long", "Long answer", "≡"],
+  ["email", "Email", "@"],
+  ["number", "Number", "123"],
+  ["choice", "Multiple choice", "◉"],
+  ["dropdown", "Dropdown", "⌄"],
+  ["checkbox", "Checkboxes", "☑"],
+  ["date", "Date", "▦"],
+  ["rating", "Rating", "★"],
+  ["file", "File upload", "↑"]
+];
+
+function App() {
+  const [page, setPage] = useState("overview");
+  const [forms, setForms] = useState([]);
+  const [activeForm, setActiveForm] = useState(null);
+  const [search, setSearch] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
+  const [formName, setFormName] = useState("");
+  const [formDescription, setFormDescription] = useState("");
+  const [showTypes, setShowTypes] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [publishPanel, setPublishPanel] = useState(false);
+  const [mobileNav, setMobileNav] = useState(false);
+  const [toast, setToast] = useState("");
+
+  const filteredForms = useMemo(
+    () => forms.filter(form => form.title.toLowerCase().includes(search.toLowerCase())),
+    [forms, search]
+  );
+
+  const notify = message => {
+    setToast(message);
+    window.setTimeout(() => setToast(""), 2400);
+  };
+
+  const createForm = () => {
+    const title = formName.trim() || "Untitled form";
+    const form = {
+      id: Date.now(),
+      title,
+      description: formDescription.trim(),
+      questions: starterQuestions.map(question => ({ ...question, id: Date.now() + question.id })),
+      status: "Draft",
+      responses: 0,
+      updated: "Just now"
+    };
+    setForms(current => [form, ...current]);
+    setActiveForm(form);
+    setPage("studio");
+    setShowCreate(false);
+    setFormName("");
+    setFormDescription("");
+  };
+
+  const updateActive = changes => {
+    setActiveForm(current => {
+      if (!current) return current;
+      const updated = { ...current, ...changes, updated: "Just now" };
+      setForms(items => items.map(item => item.id === updated.id ? updated : item));
+      return updated;
+    });
+  };
+
+  const addQuestion = type => {
+    const question = {
+      id: Date.now(),
+      type,
+      title: questionTypes.find(item => item[0] === type)?.[1] || "New question",
+      required: false,
+      options: ["Option 1", "Option 2"]
+    };
+    updateActive({ questions: [...(activeForm?.questions || []), question] });
+    setShowTypes(false);
+  };
+
+  const updateQuestion = (id, changes) => {
+    updateActive({ questions: activeForm.questions.map(question => question.id === id ? { ...question, ...changes } : question) });
+  };
+
+  const deleteQuestion = id => updateActive({ questions: activeForm.questions.filter(question => question.id !== id) });
+
+  const copyText = async text => {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify("Copied to clipboard");
+    } catch {
+      notify("Clipboard access is unavailable in this browser");
+    }
+  };
+
+  const navItems = [
+    { id: "overview", label: "Overview", icon: LayoutDashboard },
+    { id: "forms", label: "My forms", icon: FileText },
+    { id: "templates", label: "Templates", icon: Blocks },
+    { id: "responses", label: "Responses", icon: ClipboardList },
+    { id: "analytics", label: "Analytics", icon: BarChart3 }
+  ];
+
+  const startNew = () => setShowCreate(true);
+
+  return (
+    <div className="app-shell">
+      <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
+        <button className="brand" onClick={() => { setPage("overview"); setActiveForm(null); }}>
+          <span className="brand-mark"><span /></span>
+          <span className="brand-copy"><strong>Grand Lumen</strong><small> LUMEN FORMS</small></span>
+        </button>
+        <div className="workspace-switch">
+          <div className="workspace-avatar">LF</div>
+          <div><strong>My workspace</strong><small>Personal workspace</small></div>
+          <ChevronDown size={15} />
+        </div>
+        <button className="create-button" onClick={startNew}><Plus size={17} /> Create a form</button>
+        <div className="nav-label">WORKSPACE</div>
+        <nav>
+          {navItems.map(item => {
+            const Icon = item.icon;
+            return <button key={item.id} className={`nav-item ${page === item.id ? "active" : ""}`} onClick={() => { setPage(item.id); setActiveForm(null); setMobileNav(false); }}>
+              <Icon size={18} /><span>{item.label}</span>{item.id === "forms" && <small>{forms.length}</small>}
+            </button>;
+          })}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="help-card"><div className="help-icon"><Sparkles size={16} /></div><strong>Make forms work anywhere</strong><p>Publish a link or embed your form on any website.</p><button onClick={() => notify("Website embedding guide is coming next.")}>Explore sharing <ArrowRight size={14} /></button></div>
+          <button className="nav-item" onClick={() => notify("Workspace settings are coming soon.")}><Settings2 size={18} /><span>Settings</span></button>
+          <div className="profile-row"><div className="profile-avatar">MP</div><div><strong>My account</strong><small>Free workspace</small></div><MoreHorizontal size={18} /></div>
+        </div>
+      </aside>
+
+      {mobileNav && <button className="mobile-scrim" onClick={() => setMobileNav(false)} aria-label="Close navigation" />}
+
+      <main className="main-area">
+        <header className="topbar">
+          <button className="mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={20} /></button>
+          <div className="breadcrumb"><span>Lumen Forms</span><span>/</span><strong>{activeForm && page === "studio" ? activeForm.title : navItems.find(item => item.id === page)?.label || "Form Studio"}</strong></div>
+          <div className="top-actions"><button className="icon-button" onClick={() => notify("You're all caught up.")} aria-label="Notifications"><Bell size={18} /></button><div className="top-avatar">MP</div></div>
+        </header>
+
+        {page === "studio" && activeForm ? (
+          <section className="studio-page">
+            <div className="studio-heading">
+              <div><button className="back-link" onClick={() => { setPage("forms"); setActiveForm(null); }}><ArrowLeft size={15} /> All forms</button><h1>{activeForm.title}</h1><p>Build your form, then publish it anywhere.</p></div>
+              <div className="studio-actions"><button className="secondary-button" onClick={() => setPreview(true)}>Preview <ExternalLink size={15} /></button><button className="primary-button" onClick={() => setPublishPanel(true)}>Publish form <ArrowRight size={16} /></button></div>
+            </div>
+            <div className="studio-tabs"><button className="selected"> <SquarePen size={15} /> Build</button><button onClick={() => setPreview(true)}>Preview</button><button onClick={() => setPublishPanel(true)}>Share & embed</button></div>
+            <div className="builder-layout">
+              <div className="builder-canvas">
+                <div className="form-cover"><div className="cover-orb orb-one" /><div className="cover-orb orb-two" /><span className="cover-tag">LUMEN FORMS</span></div>
+                <div className="form-intro"><input className="form-title-input" value={activeForm.title} onChange={event => updateActive({ title: event.target.value })} aria-label="Form title" /><textarea value={activeForm.description} onChange={event => updateActive({ description: event.target.value })} placeholder="Add a short description to introduce your form..." aria-label="Form description" /></div>
+                <div className="question-list">
+                  {activeForm.questions.map((question, index) => (
+                    <article className="question-card" key={question.id}>
+                      <div className="question-card-top"><span className="question-number">QUESTION {String(index + 1).padStart(2, "0")}</span><div><button className="tiny-icon" onClick={() => deleteQuestion(question.id)} aria-label="Delete question"><Trash2 size={15} /></button></div></div>
+                      <input className="question-title" value={question.title} onChange={event => updateQuestion(question.id, { title: event.target.value })} aria-label="Question title" />
+                      {["choice", "dropdown", "checkbox"].includes(question.type) ? <div className="option-list">{(question.options || []).map((option, optionIndex) => <div className="option-row" key={optionIndex}><span className="option-dot" /><input value={option} onChange={event => updateQuestion(question.id, { options: question.options.map((value, i) => i === optionIndex ? event.target.value : value) })} /></div>)}<button className="add-option" onClick={() => updateQuestion(question.id, { options: [...(question.options || []), `Option ${(question.options || []).length + 1}`] })}><Plus size={13} /> Add option</button></div> : <div className="answer-placeholder">{question.type === "long" ? "Long answer text" : question.type === "file" ? "Upload a file" : question.type === "date" ? "Select a date" : "Your answer"}</div>}
+                      <div className="question-footer"><span>{questionTypes.find(item => item[0] === question.type)?.[1] || question.type}</span><label className="required-toggle"><input type="checkbox" checked={question.required} onChange={event => updateQuestion(question.id, { required: event.target.checked })} /> Required</label></div>
+                    </article>
+                  ))}
+                </div>
+                <button className="add-question-button" onClick={() => setShowTypes(!showTypes)}><Plus size={17} /> Add a question</button>
+                {showTypes && <div className="type-picker"><div className="type-picker-head"><strong>Choose a question type</strong><button onClick={() => setShowTypes(false)}><X size={16} /></button></div><div className="type-grid">{questionTypes.map(([type, label, glyph]) => <button key={type} onClick={() => addQuestion(type)}><span>{glyph}</span>{label}</button>)}</div></div>}
+              </div>
+              <aside className="builder-settings"><div className="settings-heading"><Settings2 size={17} /><strong>Form settings</strong></div><div className="setting-block"><span>Appearance</span><div className="theme-options"><button className="theme-swatch selected-swatch" /><button className="theme-swatch dark-swatch" /><button className="theme-swatch lilac-swatch" /><button className="theme-swatch mint-swatch" /></div><small>Choose a look for your form.</small></div><div className="setting-block"><span>Form behaviour</span><label className="setting-check"><input type="checkbox" defaultChecked /> Show progress indicator</label><label className="setting-check"><input type="checkbox" /> Allow multiple submissions</label><label className="setting-check"><input type="checkbox" defaultChecked /> Show confirmation message</label></div><div className="setting-note"><Sparkles size={16} /><p>Your form is saved in this preview workspace. Connect your account to publish and collect real responses.</p></div></aside>
+            </div>
+          </section>
+        ) : (
+          <section className="content-page">
+            {page === "overview" && <><div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-dot" /> YOUR FORM WORKSPACE</div><h1>Turn questions into <em>connections.</em></h1><p>Create beautiful forms, share them anywhere, and bring every response into one place.</p></div><button className="primary-button" onClick={startNew}><Plus size={17} /> Create your first form</button></div><div className="hero-panel"><div className="hero-copy"><span className="hero-kicker"><Sparkles size={14} /> A simpler way to collect information</span><h2>One form.<br /><span>Everywhere it matters.</span></h2><p>Build once. Share with a link, add it to your website, or let people scan a QR code.</p><button className="hero-cta" onClick={startNew}>Start building <ArrowRight size={16} /></button></div><div className="hero-visual"><div className="floating-card float-back"><div className="mini-lines"><i /><i /><i /></div><div className="mini-check"><Check size={16} /></div></div><div className="floating-card float-front"><div className="mini-form-top"><span>NEW FORM</span><MoreHorizontal size={16} /></div><strong>Get in touch</strong><div className="mini-field">Your name</div><div className="mini-field">Email address</div><div className="mini-submit">Send response <ArrowRight size={12} /></div></div><div className="visual-orbit orbit-a" /><div className="visual-orbit orbit-b" /><div className="visual-star">✦</div></div></div><div className="stats-grid"><div className="stat-card"><span>Total forms</span><strong>{forms.length}</strong><div><FileText size={16} /> In your workspace</div></div><div className="stat-card"><span>Total responses</span><strong>{forms.reduce((sum, form) => sum + form.responses, 0)}</strong><div><Activity size={16} /> Across all forms</div></div><div className="stat-card"><span>Published forms</span><strong>{forms.filter(form => form.status === "Published").length}</strong><div><Globe2 size={16} /> Live and shareable</div></div></div><div className="section-heading"><div><h2>Recent forms</h2><p>Pick up where you left off.</p></div><button className="text-button" onClick={() => setPage("forms")}>View all <ArrowRight size={15} /></button></div><FormList forms={forms.slice(0, 4)} openForm={form => { setActiveForm(form); setPage("studio"); }} emptyAction={startNew} /></>}
+
+            {page === "forms" && <><div className="page-heading"><div><div className="eyebrow">YOUR WORKSPACE</div><h1>My forms</h1><p>Build, organise and manage all your forms.</p></div><button className="primary-button" onClick={startNew}><Plus size={17} /> New form</button></div><div className="list-toolbar"><div className="search-box"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search your forms..." /></div><button className="filter-button">All forms <ChevronDown size={15} /></button></div><FormList forms={filteredForms} openForm={form => { setActiveForm(form); setPage("studio"); }} emptyAction={startNew} /></>}
+
+            {page === "templates" && <><div className="page-heading"><div><div className="eyebrow">GET A HEAD START</div><h1>Form templates</h1><p>Start with a structure and make it your own.</p></div></div><div className="template-grid">{[["Contact form","Collect messages and enquiries.","✉",["short","email","long"]],["Event registration","Manage sign-ups for your next event.","◈",["short","email","choice"]],["Job application","Gather candidate information.","▤",["short","email","long","file"]],["Customer feedback","Understand the customer experience.","☆",["choice","rating","long"]],["School admission","Collect student and guardian details.","⌂",["short","date","email","long"]],["Product order","Collect order and delivery details.","◇",["short","number","dropdown"]]].map(([title, description, glyph, types]) => <button className="template-card" key={title} onClick={() => { const form = { id: Date.now(), title, description, questions: types.map((type, i) => ({ id: Date.now() + i, type, title: questionTypes.find(item => item[0] === type)?.[1] || type, required: i < 2, options: ["Option 1", "Option 2"] })), status: "Draft", responses: 0, updated: "Just now" }; setForms(current => [form, ...current]); setActiveForm(form); setPage("studio"); }}><span className="template-glyph">{glyph}</span><strong>{title}</strong><p>{description}</p><span className="template-use">Use template <ArrowRight size={14} /></span></button>)}</div></>}
+
+            {page === "responses" && <><div className="page-heading"><div><div className="eyebrow">WHAT PEOPLE ARE SAYING</div><h1>Responses</h1><p>All submissions from your published forms, together.</p></div></div><div className="empty-state"><div className="empty-icon"><ClipboardList size={25} /></div><h3>No responses yet</h3><p>Once your forms are published and people submit them, responses will appear here.</p><button className="secondary-button" onClick={() => setPage("forms")}>Explore your forms <ArrowRight size={15} /></button></div></>}
+
+            {page === "analytics" && <><div className="page-heading"><div><div className="eyebrow">UNDERSTAND YOUR REACH</div><h1>Analytics</h1><p>See how your forms are performing.</p></div></div><div className="empty-state"><div className="empty-icon"><BarChart3 size={25} /></div><h3>Your insights will appear here</h3><p>Publish a form and start collecting responses to see activity and completion insights.</p><button className="secondary-button" onClick={startNew}>Create a form <ArrowRight size={15} /></button></div></>}
+          </section>
+        )}
+      </main>
+
+      {showCreate && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setShowCreate(false)}><div className="modal"><button className="modal-close" onClick={() => setShowCreate(false)}><X size={18} /></button><div className="modal-icon"><FilePlus2 size={21} /></div><span className="eyebrow">NEW PROJECT</span><h2>Create a form</h2><p>Give your form a name. You can change everything later.</p><label className="field-label">Form name</label><input className="modal-input" autoFocus value={formName} onChange={event => setFormName(event.target.value)} placeholder="e.g. Customer feedback" /><label className="field-label">Description <span>Optional</span></label><textarea className="modal-input modal-textarea" value={formDescription} onChange={event => setFormDescription(event.target.value)} placeholder="What is this form for?" /><button className="primary-button modal-submit" onClick={createForm}>Create form <ArrowRight size={16} /></button></div></div>}
+
+      {preview && activeForm && <div className="preview-overlay"><header><button className="back-link" onClick={() => setPreview(false)}><X size={17} /> Close preview</button><span>PREVIEW MODE</span><div /></header><div className="preview-page"><div className="preview-brand"><span className="brand-mark"><span /></span> LUMEN FORMS</div><div className="preview-form"><div className="preview-cover" /><h1>{activeForm.title}</h1><p>{activeForm.description}</p>{activeForm.questions.map((question, index) => <div className="preview-question" key={question.id}><label>{question.title}{question.required && <b> *</b>}</label>{["choice", "dropdown", "checkbox"].includes(question.type) ? (question.options || []).map(option => <div className="preview-option" key={option}><span />{option}</div>) : <div className="preview-answer">{question.type === "long" ? "Long answer" : "Your answer"}</div>}</div>)}<button className="primary-button" onClick={() => notify("Preview mode does not submit responses.")}>Submit response <ArrowRight size={15} /></button><small>Powered by Lumen Forms</small></div></div></div>}
+
+      {publishPanel && activeForm && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setPublishPanel(false)}><div className="modal publish-modal"><button className="modal-close" onClick={() => setPublishPanel(false)}><X size={18} /></button><div className="modal-icon"><Share2 size={21} /></div><span className="eyebrow">SHARE YOUR FORM</span><h2>Ready to reach people?</h2><p>Publishing and live response collection will be enabled when the workspace is connected to its secure backend.</p><div className="share-option"><div><Link2 size={18} /><span><strong>Public form link</strong><small>Share a direct link with anyone.</small></span></div><span className="coming-soon">NEXT STEP</span></div><div className="share-option"><div><Blocks size={18} /><span><strong>Website embed</strong><small>Place your form inside another website.</small></span></div><span className="coming-soon">NEXT STEP</span></div><div className="share-option"><div><Globe2 size={18} /><span><strong>QR code</strong><small>Let people open your form by scanning.</small></span></div><span className="coming-soon">NEXT STEP</span></div><button className="primary-button modal-submit" onClick={() => setPublishPanel(false)}>Got it <Check size={16} /></button></div></div>}
+
+      {toast && <div className="toast"><Check size={16} /> {toast}</div>}
+      <footer className="app-footer"> <span>✦</span> A Grand Lumen experience <span>·</span> Stay Stoic. Stay Becoming.</footer>
+    </div>
+  );
+}
+
+function FormList({ forms, openForm, emptyAction }) {
+  if (!forms.length) return <div className="empty-state compact-empty"><div className="empty-icon"><FileText size={24} /></div><h3>No forms here yet</h3><p>Create a form from scratch or choose a template to get started.</p><button className="secondary-button" onClick={emptyAction}><Plus size={15} /> Create a form</button></div>;
+  return <div className="forms-table">{forms.map(form => <button className="form-row" key={form.id} onClick={() => openForm(form)}><div className="form-file-icon"><FileText size={19} /></div><div className="form-row-title"><strong>{form.title}</strong><small>Updated {form.updated}</small></div><span className={`status-pill ${form.status === "Published" ? "published" : ""}`}>{form.status}</span><span className="response-count"><Users size={15} /> {form.responses} responses</span><ArrowRight className="row-arrow" size={17} /></button>)}</div>;
+}
+
+export default App;
