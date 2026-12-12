@@ -7,6 +7,7 @@ import {
   Plus, Search, Settings2, Share2, Sparkles, SquarePen, Trash2, Type,
   Upload, Users, X
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 
 const toDatabaseType = type => ({ short: "short_text", long: "long_text", choice: "multiple_choice", checkbox: "checkboxes" }[type] || type);
 const fromDatabaseType = type => ({ short_text: "short", long_text: "long", multiple_choice: "choice", checkboxes: "checkbox" }[type] || type);
