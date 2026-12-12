@@ -34,6 +34,7 @@ const questionTypes = [
 function App() {
   const [page, setPage] = useState("overview");
   const [forms, setForms] = useState([]);
+  const [responses, setResponses] = useState([]);
   const [activeForm, setActiveForm] = useState(null);
   const [search, setSearch] = useState("");
   const [showCreate, setShowCreate] = useState(false);
@@ -297,6 +298,23 @@ function App() {
 
   const deleteQuestion = id => updateActive({ questions: activeForm.questions.filter(question => question.id !== id) });
 
+  const exportResponses = () => {
+    const rows = [["Form", "Submitted at", "Respondent email", "Answers"]];
+    responses.forEach(response => {
+      const answers = (response.lf_answers || []).map(item => `${item.lf_questions?.label || "Question"}: ${Array.isArray(item.answer) ? item.answer.join("; ") : typeof item.answer === "object" ? JSON.stringify(item.answer) : String(item.answer ?? "")}`).join(" | ");
+      const formName = Array.isArray(response.lf_forms) ? response.lf_forms[0]?.title : response.lf_forms?.title;
+      rows.push([formName || "Form", response.submitted_at, response.respondent_email || "", answers]);
+    });
+    const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(",")).join("\\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "lumen-forms-responses.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   const copyText = async text => {
     try {
       await navigator.clipboard.writeText(text);
@@ -407,9 +425,9 @@ function App() {
 
             {page === "templates" && <><div className="page-heading"><div><div className="eyebrow">GET A HEAD START</div><h1>Form templates</h1><p>Start with a structure and make it your own.</p></div></div><div className="template-grid">{[["Contact form","Collect messages and enquiries.","✉",["short","email","long"]],["Event registration","Manage sign-ups for your next event.","◈",["short","email","choice"]],["Job application","Gather candidate information.","▤",["short","email","long","file"]],["Customer feedback","Understand the customer experience.","☆",["choice","rating","long"]],["School admission","Collect student and guardian details.","⌂",["short","date","email","long"]],["Product order","Collect order and delivery details.","◇",["short","number","dropdown"]]].map(([title, description, glyph, types]) => <button className="template-card" key={title} onClick={() => { const form = { id: crypto.randomUUID(), slug: createSlug(title), title, description, questions: types.map((type, i) => ({ id: crypto.randomUUID(), type, title: questionTypes.find(item => item[0] === type)?.[1] || type, required: i < 2, options: ["Option 1", "Option 2"] })), status: "Draft", responses: 0, updated: "Just now" }; setForms(current => [form, ...current]); setActiveForm(form); setPage("studio"); }}><span className="template-glyph">{glyph}</span><strong>{title}</strong><p>{description}</p><span className="template-use">Use template <ArrowRight size={14} /></span></button>)}</div></>}
 
-            {page === "responses" && <><div className="page-heading"><div><div className="eyebrow">WHAT PEOPLE ARE SAYING</div><h1>Responses</h1><p>All submissions from your published forms, together.</p></div></div><div className="empty-state"><div className="empty-icon"><ClipboardList size={25} /></div><h3>No responses yet</h3><p>Once your forms are published and people submit them, responses will appear here.</p><button className="secondary-button" onClick={() => setPage("forms")}>Explore your forms <ArrowRight size={15} /></button></div></>}
+            {page === "responses" && <><div className="page-heading"><div><div className="eyebrow">WHAT PEOPLE ARE SAYING</div><h1>Responses</h1><p>All submissions from your published forms, together.</p></div></div>{responses.length ? <><div className="response-toolbar"><div><strong>{responses.length} submissions</strong><small>Responses across your published forms</small></div><button className="secondary-button" onClick={exportResponses}><Upload size={15} /> Export CSV</button></div><div className="response-list">{responses.map(response => { const formTitle = Array.isArray(response.lf_forms) ? response.lf_forms[0]?.title : response.lf_forms?.title; return <article className="response-item" key={response.id}><div className="response-item-icon"><ClipboardList size={18} /></div><div className="response-item-main"><strong>{formTitle || "Form response"}</strong><small>{new Date(response.submitted_at).toLocaleString()} {response.respondent_email ? `· ${response.respondent_email}` : ""}</small><p>{(response.lf_answers || []).slice(0, 3).map(answer => `${answer.lf_questions?.label || "Answer"}: ${Array.isArray(answer.answer) ? answer.answer.join(", ") : String(answer.answer ?? "")}`).join(" · ")}</p></div></article>; })}</div></> : <div className="empty-state"><div className="empty-icon"><ClipboardList size={25} /></div><h3>No responses yet</h3><p>Once people submit your published forms, responses will appear here.</p><button className="secondary-button" onClick={() => setPage("forms")}>Explore your forms <ArrowRight size={15} /></button></div>}</>}
 
-            {page === "analytics" && <><div className="page-heading"><div><div className="eyebrow">UNDERSTAND YOUR REACH</div><h1>Analytics</h1><p>See how your forms are performing.</p></div></div><div className="empty-state"><div className="empty-icon"><BarChart3 size={25} /></div><h3>Your insights will appear here</h3><p>Publish a form and start collecting responses to see activity and completion insights.</p><button className="secondary-button" onClick={startNew}>Create a form <ArrowRight size={15} /></button></div></>}
+            {page === "analytics" && <><div className="page-heading"><div><div className="eyebrow">UNDERSTAND YOUR REACH</div><h1>Analytics</h1><p>See how your forms are performing.</p></div></div><div className="stats-grid analytics-stats"><div className="stat-card"><span>Total forms</span><strong>{forms.length}</strong><div><FileText size={16} /> Created in your workspace</div></div><div className="stat-card"><span>Total responses</span><strong>{responses.length}</strong><div><Activity size={16} /> Submissions received</div></div><div className="stat-card"><span>Published forms</span><strong>{forms.filter(form => form.status === "Published").length}</strong><div><Globe2 size={16} /> Currently live</div></div></div><div className="section-heading"><div><h2>Form performance</h2><p>Response totals for each form.</p></div></div><div className="performance-list">{forms.map(form => <div className="performance-row" key={form.id}><div><strong>{form.title}</strong><small>{form.status}</small></div><strong>{form.responses || 0} responses</strong><div className="performance-track"><span style={{ width: `${responses.length ? Math.max(4, (form.responses / Math.max(...forms.map(item => item.responses || 0), 1)) * 100) : 0}%` }} /></div></div>)}</div></>}
           </section>
         )}
       </main>
