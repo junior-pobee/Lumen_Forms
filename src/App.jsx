@@ -512,7 +512,7 @@ function PublicForm({ form, loading, values, setValues, email, setEmail, submitt
   return (
     <main className={`public-shell ${embedded ? "public-embedded" : ""}`}>
       {!embedded && <div className="public-brand"><span className="brand-mark"><span /></span><strong>GRAND LUMEN</strong><small>LUMEN FORMS</small></div>}
-      <form className="public-form-card" onSubmit={onSubmit}>
+      <form className="public-form-card" style={{ "--form-accent": form.theme?.accent || "#657bb5" }} onSubmit={onSubmit}>
         <div className="public-cover" />
         <div className="public-form-heading"><span className="eyebrow">FORM</span><h1>{form.title}</h1><p>{form.description}</p></div>
         <div className="public-fields">
