@@ -8,6 +8,10 @@ import {
   Upload, Users, X
 } from "lucide-react";
 
+const toDatabaseType = type => ({ short: "short_text", long: "long_text", choice: "multiple_choice", checkbox: "checkboxes" }[type] || type);
+const fromDatabaseType = type => ({ short_text: "short", long_text: "long", multiple_choice: "choice", checkboxes: "checkbox" }[type] || type);
+const createSlug = title => `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "form"}-${crypto.randomUUID().slice(0, 8)}`;
+
 const starterQuestions = [
   { id: 1, type: "short", title: "Full name", required: true },
   { id: 2, type: "email", title: "Email address", required: true },
@@ -66,6 +70,80 @@ function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!user) {
+      setForms([]);
+      setActiveForm(null);
+      return;
+    }
+    let active = true;
+    const loadForms = async () => {
+      const { data, error } = await supabase.from("lf_forms").select("*, lf_questions(*)").order("updated_at", { ascending: false });
+      if (!active) return;
+      if (error) {
+        notify(error.message);
+        return;
+      }
+      const loaded = (data || []).map(form => ({
+        id: form.id,
+        slug: form.slug,
+        title: form.title,
+        description: form.description,
+        status: form.status === "published" ? "Published" : form.status === "archived" ? "Archived" : "Draft",
+        responses: 0,
+        updated: new Date(form.updated_at).toLocaleDateString(),
+        questions: (form.lf_questions || []).sort((a, b) => a.position - b.position).map(question => ({
+          id: question.id,
+          type: fromDatabaseType(question.type),
+          title: question.label,
+          required: question.required,
+          options: Array.isArray(question.options) ? question.options : []
+        }))
+      }));
+      setForms(loaded);
+    };
+    loadForms();
+    return () => { active = false; };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || !activeForm?.id || !activeForm?.slug) return;
+    const timer = window.setTimeout(async () => {
+      const { error: formError } = await supabase.from("lf_forms").update({
+        title: activeForm.title,
+        description: activeForm.description || "",
+        status: activeForm.status === "Published" ? "published" : "draft",
+        updated_at: new Date().toISOString()
+      }).eq("id", activeForm.id).eq("owner_id", user.id);
+      if (formError) {
+        notify(formError.message);
+        return;
+      }
+      const rows = (activeForm.questions || []).map((question, position) => ({
+        id: question.id,
+        form_id: activeForm.id,
+        position,
+        type: toDatabaseType(question.type),
+        label: question.title || "Untitled question",
+        required: Boolean(question.required),
+        options: question.options || []
+      }));
+      if (rows.length) {
+        const { error } = await supabase.from("lf_questions").upsert(rows, { onConflict: "id" });
+        if (error) notify(error.message);
+      }
+      const { data: existing, error: existingError } = await supabase.from("lf_questions").select("id").eq("form_id", activeForm.id);
+      if (existingError) return;
+      const keep = new Set(rows.map(row => row.id));
+      const remove = (existing || []).map(row => row.id).filter(id => !keep.has(id));
+      if (remove.length) {
+        const { error } = await supabase.from("lf_questions").delete().in("id", remove);
+        if (error) notify(error.message);
+      }
+    }, 850);
+    return () => window.clearTimeout(timer);
+  }, [activeForm, user]);
+
   const submitAuth = async event => {
     event.preventDefault();
     setAuthBusy(true);
@@ -101,13 +179,46 @@ function App() {
     window.setTimeout(() => setToast(""), 2400);
   };
 
-  const createForm = () => {
+  const createForm = async () => {
     const title = formName.trim() || "Untitled form";
-    const form = {
-      id: Date.now(),
+    const slug = createSlug(title);
+    const { data, error } = await supabase.from("lf_forms").insert({
+      owner_id: user.id,
       title,
       description: formDescription.trim(),
-      questions: starterQuestions.map(question => ({ ...question, id: Date.now() + question.id })),
+      slug
+    }).select().single();
+    if (error) {
+      notify(error.message);
+      return;
+    }
+    const questions = starterQuestions.map((question, index) => ({
+      id: crypto.randomUUID(),
+      form_id: data.id,
+      position: index,
+      type: toDatabaseType(question.type),
+      label: question.title,
+      required: question.required,
+      options: []
+    }));
+    const { error: questionError } = await supabase.from("lf_questions").insert(questions);
+    if (questionError) {
+      await supabase.from("lf_forms").delete().eq("id", data.id);
+      notify(questionError.message);
+      return;
+    }
+    const form = {
+      id: data.id,
+      slug: data.slug,
+      title: data.title,
+      description: data.description,
+      questions: questions.map(question => ({
+        id: question.id,
+        type: fromDatabaseType(question.type),
+        title: question.label,
+        required: question.required,
+        options: []
+      })),
       status: "Draft",
       responses: 0,
       updated: "Just now"
@@ -208,7 +319,7 @@ function App() {
           <section className="studio-page">
             <div className="studio-heading">
               <div><button className="back-link" onClick={() => { setPage("forms"); setActiveForm(null); }}><ArrowLeft size={15} /> All forms</button><h1>{activeForm.title}</h1><p>Build your form, then publish it anywhere.</p></div>
-              <div className="studio-actions"><button className="secondary-button" onClick={() => setPreview(true)}>Preview <ExternalLink size={15} /></button><button className="primary-button" onClick={() => setPublishPanel(true)}>Publish form <ArrowRight size={16} /></button></div>
+              <div className="studio-actions"><button className="secondary-button" onClick={() => setPreview(true)}>Preview <ExternalLink size={15} /></button><button className="primary-button" onClick={async () => { const { error } = await supabase.from("lf_forms").update({ status: "published", published_at: new Date().toISOString() }).eq("id", activeForm.id).eq("owner_id", user.id); if (error) notify(error.message); else { updateActive({ status: "Published" }); setPublishPanel(true); } }}>Publish form <ArrowRight size={16} /></button></div>
             </div>
             <div className="studio-tabs"><button className="selected"> <SquarePen size={15} /> Build</button><button onClick={() => setPreview(true)}>Preview</button><button onClick={() => setPublishPanel(true)}>Share & embed</button></div>
             <div className="builder-layout">
@@ -237,7 +348,7 @@ function App() {
 
             {page === "forms" && <><div className="page-heading"><div><div className="eyebrow">YOUR WORKSPACE</div><h1>My forms</h1><p>Build, organise and manage all your forms.</p></div><button className="primary-button" onClick={startNew}><Plus size={17} /> New form</button></div><div className="list-toolbar"><div className="search-box"><Search size={17} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search your forms..." /></div><button className="filter-button">All forms <ChevronDown size={15} /></button></div><FormList forms={filteredForms} openForm={form => { setActiveForm(form); setPage("studio"); }} emptyAction={startNew} /></>}
 
-            {page === "templates" && <><div className="page-heading"><div><div className="eyebrow">GET A HEAD START</div><h1>Form templates</h1><p>Start with a structure and make it your own.</p></div></div><div className="template-grid">{[["Contact form","Collect messages and enquiries.","✉",["short","email","long"]],["Event registration","Manage sign-ups for your next event.","◈",["short","email","choice"]],["Job application","Gather candidate information.","▤",["short","email","long","file"]],["Customer feedback","Understand the customer experience.","☆",["choice","rating","long"]],["School admission","Collect student and guardian details.","⌂",["short","date","email","long"]],["Product order","Collect order and delivery details.","◇",["short","number","dropdown"]]].map(([title, description, glyph, types]) => <button className="template-card" key={title} onClick={() => { const form = { id: Date.now(), title, description, questions: types.map((type, i) => ({ id: Date.now() + i, type, title: questionTypes.find(item => item[0] === type)?.[1] || type, required: i < 2, options: ["Option 1", "Option 2"] })), status: "Draft", responses: 0, updated: "Just now" }; setForms(current => [form, ...current]); setActiveForm(form); setPage("studio"); }}><span className="template-glyph">{glyph}</span><strong>{title}</strong><p>{description}</p><span className="template-use">Use template <ArrowRight size={14} /></span></button>)}</div></>}
+            {page === "templates" && <><div className="page-heading"><div><div className="eyebrow">GET A HEAD START</div><h1>Form templates</h1><p>Start with a structure and make it your own.</p></div></div><div className="template-grid">{[["Contact form","Collect messages and enquiries.","✉",["short","email","long"]],["Event registration","Manage sign-ups for your next event.","◈",["short","email","choice"]],["Job application","Gather candidate information.","▤",["short","email","long","file"]],["Customer feedback","Understand the customer experience.","☆",["choice","rating","long"]],["School admission","Collect student and guardian details.","⌂",["short","date","email","long"]],["Product order","Collect order and delivery details.","◇",["short","number","dropdown"]]].map(([title, description, glyph, types]) => <button className="template-card" key={title} onClick={() => { const form = { id: crypto.randomUUID(), slug: createSlug(title), title, description, questions: types.map((type, i) => ({ id: crypto.randomUUID(), type, title: questionTypes.find(item => item[0] === type)?.[1] || type, required: i < 2, options: ["Option 1", "Option 2"] })), status: "Draft", responses: 0, updated: "Just now" }; setForms(current => [form, ...current]); setActiveForm(form); setPage("studio"); }}><span className="template-glyph">{glyph}</span><strong>{title}</strong><p>{description}</p><span className="template-use">Use template <ArrowRight size={14} /></span></button>)}</div></>}
 
             {page === "responses" && <><div className="page-heading"><div><div className="eyebrow">WHAT PEOPLE ARE SAYING</div><h1>Responses</h1><p>All submissions from your published forms, together.</p></div></div><div className="empty-state"><div className="empty-icon"><ClipboardList size={25} /></div><h3>No responses yet</h3><p>Once your forms are published and people submit them, responses will appear here.</p><button className="secondary-button" onClick={() => setPage("forms")}>Explore your forms <ArrowRight size={15} /></button></div></>}
 
@@ -250,7 +361,7 @@ function App() {
 
       {preview && activeForm && <div className="preview-overlay"><header><button className="back-link" onClick={() => setPreview(false)}><X size={17} /> Close preview</button><span>PREVIEW MODE</span><div /></header><div className="preview-page"><div className="preview-brand"><span className="brand-mark"><span /></span> LUMEN FORMS</div><div className="preview-form"><div className="preview-cover" /><h1>{activeForm.title}</h1><p>{activeForm.description}</p>{activeForm.questions.map((question, index) => <div className="preview-question" key={question.id}><label>{question.title}{question.required && <b> *</b>}</label>{["choice", "dropdown", "checkbox"].includes(question.type) ? (question.options || []).map(option => <div className="preview-option" key={option}><span />{option}</div>) : <div className="preview-answer">{question.type === "long" ? "Long answer" : "Your answer"}</div>}</div>)}<button className="primary-button" onClick={() => notify("Preview mode does not submit responses.")}>Submit response <ArrowRight size={15} /></button><small>Powered by Lumen Forms</small></div></div></div>}
 
-      {publishPanel && activeForm && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setPublishPanel(false)}><div className="modal publish-modal"><button className="modal-close" onClick={() => setPublishPanel(false)}><X size={18} /></button><div className="modal-icon"><Share2 size={21} /></div><span className="eyebrow">SHARE YOUR FORM</span><h2>Ready to reach people?</h2><p>Publishing and live response collection will be enabled when the workspace is connected to its secure backend.</p><div className="share-option"><div><Link2 size={18} /><span><strong>Public form link</strong><small>Share a direct link with anyone.</small></span></div><span className="coming-soon">NEXT STEP</span></div><div className="share-option"><div><Blocks size={18} /><span><strong>Website embed</strong><small>Place your form inside another website.</small></span></div><span className="coming-soon">NEXT STEP</span></div><div className="share-option"><div><Globe2 size={18} /><span><strong>QR code</strong><small>Let people open your form by scanning.</small></span></div><span className="coming-soon">NEXT STEP</span></div><button className="primary-button modal-submit" onClick={() => setPublishPanel(false)}>Got it <Check size={16} /></button></div></div>}
+      {publishPanel && activeForm && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setPublishPanel(false)}><div className="modal publish-modal"><button className="modal-close" onClick={() => setPublishPanel(false)}><X size={18} /></button><div className="modal-icon"><Share2 size={21} /></div><span className="eyebrow">SHARE YOUR FORM</span><h2>Ready to reach people?</h2><p>Your form is published. Share its public link with respondents.</p><div className="public-link-field"><input readOnly value={`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`} /><button className="secondary-button" onClick={() => copyText(`${window.location.origin}${window.location.pathname}?form=${activeForm.slug}`)}><Copy size={15} /> Copy link</button></div><div className="share-option"><div><Blocks size={18} /><span><strong>Website embed</strong><small>Embed this published form on another website.</small></span></div><button className="secondary-button" onClick={() => copyText(`<iframe src="${window.location.origin}${window.location.pathname}?form=${activeForm.slug}&embed=1" width="100%" height="700" frameborder="0"></iframe>`)}><Copy size={14} /> Copy code</button></div><div className="share-option"><div><Blocks size={18} /><span><strong>Website embed</strong><small>Place your form inside another website.</small></span></div><span className="coming-soon">NEXT STEP</span></div><div className="share-option"><div><Globe2 size={18} /><span><strong>QR code</strong><small>Let people open your form by scanning.</small></span></div><span className="coming-soon">NEXT STEP</span></div><button className="primary-button modal-submit" onClick={() => setPublishPanel(false)}>Got it <Check size={16} /></button></div></div>}
 
       {toast && <div className="toast"><Check size={16} /> {toast}</div>}
       <footer className="app-footer"> <span>✦</span> A Grand Lumen experience <span>·</span> Stay Stoic. Stay Becoming.</footer>
