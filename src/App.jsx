@@ -52,6 +52,14 @@ function App() {
   const [authName, setAuthName] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
+  const [publicForm, setPublicForm] = useState(null);
+  const [publicLoading, setPublicLoading] = useState(Boolean(new URLSearchParams(window.location.search).get("form")));
+  const [publicValues, setPublicValues] = useState({});
+  const [publicEmail, setPublicEmail] = useState("");
+  const [publicSubmitting, setPublicSubmitting] = useState(false);
+  const [publicSubmitted, setPublicSubmitted] = useState(false);
+  const [publicError, setPublicError] = useState("");
+  const publicSlug = new URLSearchParams(window.location.search).get("form");
 
   useEffect(() => {
     let active = true;
@@ -143,6 +151,37 @@ function App() {
     }, 850);
     return () => window.clearTimeout(timer);
   }, [activeForm, user]);
+
+  useEffect(() => {
+    if (!publicSlug) return;
+    let active = true;
+    const loadPublicForm = async () => {
+      const { data, error } = await supabase.from("lf_forms").select("*, lf_questions(*)").eq("slug", publicSlug).eq("status", "published").maybeSingle();
+      if (!active) return;
+      if (error || !data) {
+        setPublicError(error?.message || "This form is unavailable or has not been published.");
+        setPublicLoading(false);
+        return;
+      }
+      setPublicForm({
+        id: data.id,
+        slug: data.slug,
+        title: data.title,
+        description: data.description,
+        questions: (data.lf_questions || []).sort((a, b) => a.position - b.position).map(question => ({
+          id: question.id,
+          type: fromDatabaseType(question.type),
+          title: question.label,
+          description: question.description,
+          required: question.required,
+          options: Array.isArray(question.options) ? question.options : []
+        }))
+      });
+      setPublicLoading(false);
+    };
+    loadPublicForm();
+    return () => { active = false; };
+  }, [publicSlug]);
 
   const submitAuth = async event => {
     event.preventDefault();
@@ -267,6 +306,24 @@ function App() {
     }
   };
 
+  const submitPublicForm = async event => {
+    event.preventDefault();
+    setPublicSubmitting(true);
+    setPublicError("");
+    const answers = (publicForm?.questions || []).map(question => ({
+      question_id: question.id,
+      answer: publicValues[question.id] ?? null
+    }));
+    const { error } = await supabase.rpc("lf_submit_form", {
+      p_slug: publicSlug,
+      p_answers: answers,
+      p_respondent_email: publicEmail.trim() || null
+    });
+    if (error) setPublicError(error.message);
+    else setPublicSubmitted(true);
+    setPublicSubmitting(false);
+  };
+
   const navItems = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "forms", label: "My forms", icon: FileText },
@@ -369,6 +426,38 @@ function App() {
   );
 }
 
+
+
+function PublicForm({ form, loading, values, setValues, email, setEmail, submitting, submitted, error, onSubmit, embedded }) {
+  if (loading) return <div className="auth-loading"><span className="brand-mark"><span /></span><p>Loading form...</p></div>;
+  if (!form) return <main className="public-shell"><div className="public-notice"><div className="empty-icon"><FileText size={25} /></div><h1>Form unavailable</h1><p>{error || "This form may have been unpublished or removed."}</p></div></main>;
+  if (submitted) return <main className="public-shell"><div className="public-notice"><div className="success-mark"><Check size={25} /></div><h1>Response submitted</h1><p>Thank you. Your response has been received successfully.</p></div></main>;
+  return (
+    <main className={`public-shell ${embedded ? "public-embedded" : ""}`}>
+      {!embedded && <div className="public-brand"><span className="brand-mark"><span /></span><strong>GRAND LUMEN</strong><small>LUMEN FORMS</small></div>}
+      <form className="public-form-card" onSubmit={onSubmit}>
+        <div className="public-cover" />
+        <div className="public-form-heading"><span className="eyebrow">FORM</span><h1>{form.title}</h1><p>{form.description}</p></div>
+        <div className="public-fields">
+          {form.questions.map((question, index) => <div className="public-field" key={question.id}>
+            <label>{question.title}{question.required && <b> *</b>}</label>
+            {question.description && <small>{question.description}</small>}
+            {["choice", "dropdown"].includes(question.type) && question.type === "dropdown" ? <select required={question.required} value={values[question.id] || ""} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))}><option value="">Choose an option</option>{question.options.map(option => <option key={option} value={option}>{option}</option>)}</select> :
+            question.type === "choice" ? question.options.map(option => <label className="public-option" key={option}><input type="radio" name={question.id} value={option} checked={values[question.id] === option} required={question.required} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))} />{option}</label>) :
+            question.type === "checkbox" ? question.options.map(option => <label className="public-option" key={option}><input type="checkbox" checked={(values[question.id] || []).includes(option)} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.checked ? [...(current[question.id] || []), option] : (current[question.id] || []).filter(value => value !== option) }))} />{option}</label>) :
+            question.type === "rating" ? <div className="rating-options">{[1,2,3,4,5].map(value => <button type="button" className={values[question.id] === value ? "rating-selected" : ""} key={value} onClick={() => setValues(current => ({ ...current, [question.id]: value }))}>{value}</button>)}</div> :
+            question.type === "file" ? <div className="file-unavailable">File upload will be available shortly.</div> :
+            <input type={question.type === "email" ? "email" : question.type === "number" ? "number" : question.type === "date" ? "date" : "text"} required={question.required} value={values[question.id] || ""} onChange={event => setValues(current => ({ ...current, [question.id]: event.target.value }))} placeholder={question.type === "long" ? "Your response" : "Type your answer"} />}
+          </div>)}
+        </div>
+        {error && <div className="auth-message">{error}</div>}
+        <label className="respondent-email">Email for receipt (optional)<input type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="name@example.com" /></label>
+        <button className="primary-button public-submit" type="submit" disabled={submitting}>{submitting ? "Submitting..." : "Submit response"} <ArrowRight size={16} /></button>
+        {!embedded && <div className="public-powered">Powered by Lumen Forms · A Grand Lumen experience</div>}
+      </form>
+    </main>
+  );
+}
 
 function AuthScreen({ mode, setMode, email, setEmail, password, setPassword, name, setName, busy, message, onSubmit }) {
   return (
