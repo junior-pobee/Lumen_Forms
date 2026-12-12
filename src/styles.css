@@ -427,3 +427,42 @@ button,input,select,textarea{max-width:100%}
   .forms-table{overflow:hidden}
   .form-row{width:100%;max-width:100%}
 }
+
+
+.modal-backdrop{
+  display:flex;
+  align-items:flex-start;
+  justify-content:center;
+  overflow-x:hidden;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;
+  padding:16px 12px;
+}
+.publish-modal{
+  box-sizing:border-box;
+  display:block;
+  flex:0 0 auto;
+  width:min(520px,100%);
+  max-width:100%;
+  max-height:calc(100vh - 32px);
+  max-height:calc(100dvh - 32px);
+  height:auto;
+  min-height:0;
+  margin:0 auto;
+  overflow-x:hidden;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;
+  touch-action:pan-y;
+  padding-bottom:24px;
+}
+.publish-modal>*{max-width:100%;min-width:0}
+.publish-modal .public-link-field,
+.publish-modal .qr-share,
+.publish-modal .share-option,
+.publish-modal .export-grid{width:100%;box-sizing:border-box}
+@media(max-width:520px){
+  .modal-backdrop{padding:8px 8px 16px;align-items:flex-start}
+  .publish-modal{width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);padding:20px 15px 24px}
+}
