@@ -575,3 +575,98 @@ button,input,select,textarea{max-width:100%}
 .public-organization,.preview-organization{min-width:0;gap:13px}
 .public-organization img,.preview-organization img{display:block;flex:0 0 58px;width:58px;height:58px;min-width:58px;max-width:58px;object-fit:cover;object-position:center;border-radius:50%;overflow:hidden;background:#f3f5fa;padding:0}
 .public-organization strong,.preview-organization strong{min-width:0;overflow-wrap:anywhere}
+
+
+.lf-notification-card {
+  margin: 18px 0 22px;
+  padding: 20px;
+  border: 1px solid rgba(101, 123, 181, .2);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .82);
+  box-shadow: 0 12px 34px rgba(35, 48, 78, .055);
+}
+.lf-notification-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+.lf-notification-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 13px;
+  color: #526da9;
+  background: #edf1fa;
+}
+.lf-notification-heading h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 750;
+}
+.lf-notification-heading p {
+  margin: 0;
+  color: #778198;
+  font-size: 12px;
+}
+.lf-notification-email {
+  display: grid;
+  gap: 8px;
+  color: #48536b;
+  font-size: 12px;
+  font-weight: 700;
+}
+.lf-notification-email input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid #dce2ed;
+  border-radius: 11px;
+  outline: none;
+  color: #26334d;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+.lf-notification-email input:focus {
+  border-color: #7188bd;
+  box-shadow: 0 0 0 3px rgba(101, 123, 181, .12);
+}
+.lf-notification-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  color: #48536b;
+  font-size: 13px;
+}
+.lf-notification-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: #647db6;
+}
+.lf-notification-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #edf0f5;
+}
+.lf-notification-footer small {
+  color: #8992a5;
+  font-size: 11px;
+  line-height: 1.5;
+}
+@media (max-width: 600px) {
+  .lf-notification-card {
+    padding: 16px;
+  }
+  .lf-notification-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
