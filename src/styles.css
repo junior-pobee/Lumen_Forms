@@ -571,3 +571,7 @@ button,input,select,textarea{max-width:100%}
 .organization-editor-preview{width:52px;height:52px;min-width:52px}
 .organization-remove{width:28px;height:28px;padding:5px}
 }
+
+.public-organization,.preview-organization{min-width:0;gap:13px}
+.public-organization img,.preview-organization img{display:block;flex:0 0 58px;width:58px;height:58px;min-width:58px;max-width:58px;object-fit:contain;object-position:center;border-radius:50%;overflow:hidden;background:#f3f5fa;padding:4px}
+.public-organization strong,.preview-organization strong{min-width:0;overflow-wrap:anywhere}
