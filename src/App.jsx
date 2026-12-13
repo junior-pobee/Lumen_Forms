@@ -57,6 +57,10 @@ function App() {
   const [authName, setAuthName] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
+  const [notificationEmail, setNotificationEmail] = useState("");
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [notificationSettingsLoading, setNotificationSettingsLoading] = useState(false);
+  const [notificationSettingsSaving, setNotificationSettingsSaving] = useState(false);
   const [publicForm, setPublicForm] = useState(null);
   const [publicLoading, setPublicLoading] = useState(Boolean(new URLSearchParams(window.location.search).get("form")));
   const [publicValues, setPublicValues] = useState({});
@@ -189,6 +193,23 @@ function App() {
     }, 850);
     return () => window.clearTimeout(timer);
   }, [activeForm, user]);
+
+  useEffect(() => {
+    if (!user?.id || !activeForm?.id) return;
+    let active = true;
+    setNotificationSettingsLoading(true);
+    supabase.from("lf_notification_settings").select("recipient_email, enabled").eq("form_id", activeForm.id).maybeSingle().then(({ data, error }) => {
+      if (!active) return;
+      if (error) {
+        notify(error.message);
+      } else {
+        setNotificationEmail(data?.recipient_email || "");
+        setNotificationsEnabled(Boolean(data?.enabled));
+      }
+      setNotificationSettingsLoading(false);
+    });
+    return () => { active = false; };
+  }, [activeForm?.id, user?.id]);
 
   useEffect(() => {
     if (!publicSlug) return;
@@ -361,6 +382,37 @@ function App() {
       setForms(items => items.map(item => item.id === updated.id ? updated : item));
       return updated;
     });
+  };
+
+  const saveNotificationSettings = async () => {
+    if (!activeForm?.id || !user?.id) return;
+    const email = notificationEmail.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      notify("Enter a valid notification email address.");
+      return;
+    }
+    setNotificationSettingsSaving(true);
+    try {
+      if (!email) {
+        const { error } = await supabase.from("lf_notification_settings").delete().eq("form_id", activeForm.id).eq("owner_id", user.id);
+        if (error) throw error;
+        setNotificationsEnabled(false);
+      } else {
+        const { error } = await supabase.from("lf_notification_settings").upsert({
+          form_id: activeForm.id,
+          owner_id: user.id,
+          recipient_email: email,
+          enabled: notificationsEnabled,
+          updated_at: new Date().toISOString()
+        }, { onConflict: "form_id" });
+        if (error) throw error;
+      }
+      notify(email ? "Submission notification settings saved." : "Submission notifications removed.");
+    } catch (error) {
+      notify(error.message || "Notification settings could not be saved.");
+    } finally {
+      setNotificationSettingsSaving(false);
+    }
   };
 
   const addQuestion = type => {
@@ -596,13 +648,18 @@ File upload questions require a storage bucket and upload implementation in your
         question_id: question.id,
         answer: publicValues[question.id] ?? null
       }));
-      const { error } = await supabase.rpc("lf_submit_form", {
+      const { data: submissionId, error } = await supabase.rpc("lf_submit_form", {
         p_slug: publicSlug,
         p_answers: answers,
         p_respondent_email: publicEmail.trim() || null
       });
       if (error) throw error;
       setPublicSubmitted(true);
+      if (submissionId) {
+        supabase.functions.invoke("lf-send-submission-notification", {
+          body: { slug: publicSlug, submission_id: submissionId }
+        }).catch(() => {});
+      }
     } catch (error) {
       setPublicError(error.message || "Your response could not be submitted.");
     } finally {
@@ -718,6 +775,12 @@ File upload questions require a storage bucket and upload implementation in your
                 </div>
                 <div className="form-cover"><div className="cover-orb orb-one" /><div className="cover-orb orb-two" /><span className="cover-tag">LUMEN FORMS</span></div>
                 <div className="form-intro"><input className="form-title-input" value={activeForm.title} onChange={event => updateActive({ title: event.target.value })} aria-label="Form title" /><textarea value={activeForm.description} onChange={event => updateActive({ description: event.target.value })} placeholder="Add a short description to introduce your form..." aria-label="Form description" /></div>
+                <section className="lf-notification-card">
+                  <div className="lf-notification-heading"><div className="lf-notification-icon"><Bell size={18} /></div><div><h3>Submission notifications</h3><p>Get an email whenever someone submits this form.</p></div></div>
+                  <label className="lf-notification-email">Private notification email<input type="email" value={notificationEmail} onChange={event => setNotificationEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" disabled={notificationSettingsLoading} /></label>
+                  <label className="lf-notification-toggle"><input type="checkbox" checked={notificationsEnabled} onChange={event => setNotificationsEnabled(event.target.checked)} disabled={notificationSettingsLoading || !notificationEmail.trim()} /><span>Send me an email for each new response</span></label>
+                  <div className="lf-notification-footer"><small>This address is private and is never displayed to respondents.</small><button type="button" className="secondary-button" onClick={saveNotificationSettings} disabled={notificationSettingsLoading || notificationSettingsSaving}>{notificationSettingsSaving ? "Saving..." : "Save notification settings"}</button></div>
+                </section>
                 <div className="question-list">
                   {activeForm.questions.map((question, index) => (
                     <article className="question-card" key={question.id}>
