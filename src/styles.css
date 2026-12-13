@@ -546,3 +546,28 @@ button,input,select,textarea{max-width:100%}
 .public-organization img,.preview-organization img{width:58px;height:58px;object-fit:contain;border-radius:8px}
 .public-organization strong,.preview-organization strong{font:700 16px Manrope,sans-serif;color:#29344e}
 .lumen-credit{max-width:680px;margin:10px auto 0;text-align:center;color:#9aa3b3;font:500 10px "DM Sans",sans-serif;letter-spacing:.2px}
+
+.organization-editor{box-sizing:border-box;display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:16px;width:100%;min-width:0;padding:16px;margin:0 0 12px;overflow:hidden}
+.organization-editor-preview{position:relative;box-sizing:border-box;width:72px;height:72px;min-width:72px;flex:none;display:grid;place-items:center;border:1px dashed #aebbd0;border-radius:50%;background:#f7f9fd;overflow:hidden;cursor:pointer;transition:border-color .18s,background .18s}
+.organization-editor-preview:hover{border-color:#657bb5;background:#f0f3fb}
+.organization-editor-preview img{display:block;width:100%;height:100%;max-width:100%;object-fit:contain;border-radius:50%;padding:5px}
+.organization-logo-placeholder{display:grid;place-items:center;width:100%;height:100%;color:#657bb5}
+.organization-logo-input{position:absolute!important;inset:0;width:100%!important;height:100%;margin:0!important;padding:0!important;opacity:0;cursor:pointer}
+.organization-editor-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;min-width:0}
+.organization-editor-fields .organization-name-field{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;width:100%;min-width:0;color:#68738a;font-size:11px;font-weight:700}
+.organization-editor-fields .organization-name-field input{box-sizing:border-box;display:block;width:100%;max-width:100%;min-width:0;height:42px;margin:0;padding:0 12px;border:1px solid #dfe5ef;border-radius:9px;background:#fff;color:#26324d;font-size:13px;font-weight:500;font-family:inherit;outline:none}
+.organization-editor-fields .organization-name-field input:focus{border-color:#7184c6;box-shadow:0 0 0 3px #7184c61c}
+.organization-editor-fields small{display:block;max-width:100%;min-width:0;font-size:10px;line-height:1.45;color:#8b96a9;overflow-wrap:anywhere}
+.organization-remove{align-self:center;justify-self:end;flex:0 0 auto}
+@media(max-width:520px){
+.organization-editor{grid-template-columns:64px minmax(0,1fr) auto;gap:11px;padding:12px}
+.organization-editor-preview{width:62px;height:62px;min-width:62px}
+.organization-editor-fields .organization-name-field{font-size:10px}
+.organization-editor-fields .organization-name-field input{height:40px;padding:0 9px;font-size:12px}
+.organization-editor-fields small{font-size:9px}
+}
+@media(max-width:360px){
+.organization-editor{grid-template-columns:54px minmax(0,1fr) auto;gap:8px;padding:10px}
+.organization-editor-preview{width:52px;height:52px;min-width:52px}
+.organization-remove{width:28px;height:28px;padding:5px}
+}
