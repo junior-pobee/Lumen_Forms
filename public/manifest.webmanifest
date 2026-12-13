@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "Lumen Forms",
+  "short_name": "Lumen Forms",
+  "description": "Create, publish and manage beautiful forms with Lumen Forms.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f5f7fb",
+  "theme_color": "#f5f7fb",
+  "categories": ["productivity", "business", "utilities"],
+  "icons": [
+    {
+      "src": "./grand-lumen-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
