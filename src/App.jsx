@@ -706,8 +706,14 @@ File upload questions require a storage bucket and upload implementation in your
             <div className="builder-layout">
               <div className="builder-canvas" style={{ "--form-accent": activeForm.theme?.accent || "#657bb5" }}>
                 <div className="organization-editor">
-                  <div className="organization-editor-preview">{activeForm.theme?.organizationLogo ? <img src={activeForm.theme.organizationLogo} alt="Organization logo" /> : <div className="organization-logo-placeholder"><Upload size={19} /></div>}</div>
-                  <div className="organization-editor-fields"><label>Organization name<input value={activeForm.theme?.organizationName || ""} onChange={event => updateActive({ theme: { ...(activeForm.theme || {}), organizationName: event.target.value } })} placeholder="Enter your organization name" /></label><label className="organization-logo-upload">Upload organization logo<input type="file" accept="image/*" onChange={handleOrganizationLogo} /></label><small>This appears above the form for respondents.</small></div>
+                  <label className="organization-editor-preview" aria-label="Upload organization logo" title="Upload organization logo">
+                    {activeForm.theme?.organizationLogo ? <img src={activeForm.theme.organizationLogo} alt="Organization logo" /> : <div className="organization-logo-placeholder"><Upload size={21} /></div>}
+                    <input className="organization-logo-input" type="file" accept="image/*" onChange={handleOrganizationLogo} />
+                  </label>
+                  <div className="organization-editor-fields">
+                    <label className="organization-name-field">Organization name<input value={activeForm.theme?.organizationName || ""} onChange={event => updateActive({ theme: { ...(activeForm.theme || {}), organizationName: event.target.value } })} placeholder="Enter your organization name" /></label>
+                    <small>Tap the circle to upload your organization logo. This branding appears above the form for respondents.</small>
+                  </div>
                   {activeForm.theme?.organizationLogo && <button type="button" className="tiny-icon organization-remove" onClick={() => updateActive({ theme: { ...(activeForm.theme || {}), organizationLogo: "" } })} aria-label="Remove organization logo"><X size={15} /></button>}
                 </div>
                 <div className="form-cover"><div className="cover-orb orb-one" /><div className="cover-orb orb-two" /><span className="cover-tag">LUMEN FORMS</span></div>
