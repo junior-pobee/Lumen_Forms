@@ -1,10 +1,11 @@
-const CACHE_NAME = "lumen-forms-shell-v2";
+const CACHE_NAME = "lumen-forms-shell-v3";
 const APP_SCOPE = self.registration.scope;
 const APP_FILES = [
   new URL("./", APP_SCOPE).href,
   new URL("index.html", APP_SCOPE).href,
   new URL("manifest.webmanifest", APP_SCOPE).href,
-  new URL("grand-lumen-icon.svg", APP_SCOPE).href
+  new URL("grand-lumen-icon.svg", APP_SCOPE).href,
+  new URL("lumen-forms-home-icon.svg", APP_SCOPE).href
 ];
 
 self.addEventListener("install", event => {
