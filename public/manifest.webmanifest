@@ -13,7 +13,7 @@
   "categories": ["productivity", "business", "utilities"],
   "icons": [
     {
-      "src": "./grand-lumen-icon.svg",
+      "src": "./lumen-forms-home-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
