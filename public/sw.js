@@ -1,4 +1,4 @@
-const CACHE_NAME = "lumen-forms-shell-v1";
+const CACHE_NAME = "lumen-forms-shell-v2";
 const APP_SCOPE = self.registration.scope;
 const APP_FILES = [
   new URL("./", APP_SCOPE).href,
